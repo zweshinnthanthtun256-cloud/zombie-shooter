@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#050708" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="description" content="DEAD ZONE: SURVIVAL — an atmospheric top-down zombie survival shooter. Hold the line, survive the night." />
+    <title>DEAD ZONE: SURVIVAL</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060809'/%3E%3Cpath d='M16 5c-5 0-9 4-9 9 0 3 2 5 4 6v4c0 1 1 2 2 2h6c1 0 2-1 2-2v-4c2-1 4-3 4-6 0-5-4-9-9-9z' fill='%23c1121f'/%3E%3Ccircle cx='12.5' cy='14' r='1.8' fill='%23080a0b'/%3E%3Ccircle cx='19.5' cy='14' r='1.8' fill='%23080a0b'/%3E%3C/svg%3E" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body class="state-menu">
+    <div id="app">
+      <canvas id="game-canvas" aria-hidden="true"></canvas>
+
+      <div class="fx fx-vignette" aria-hidden="true"></div>
+      <div class="fx fx-grain" id="fx-grain" aria-hidden="true"></div>
+      <div class="fx fx-scan" aria-hidden="true"></div>
+      <div class="fx fx-flash" id="fx-flash" aria-hidden="true"></div>
+      <div class="fx fx-damage" id="fx-damage" aria-hidden="true"></div>
+      <div class="fx fx-low-health" aria-hidden="true"></div>
+
+      <!-- ══════════════════ HUD ══════════════════ -->
+      <div id="hud" class="hud" aria-hidden="true">
+        <div class="hud-corner hud-corner--tl" aria-hidden="true"></div>
+        <div class="hud-corner hud-corner--tr" aria-hidden="true"></div>
+        <div class="hud-corner hud-corner--bl" aria-hidden="true"></div>
+        <div class="hud-corner hud-corner--br" aria-hidden="true"></div>
+
+        <div class="hud-wave">
+          <div class="hud-wave__sigil" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M12 3 3.5 7v5.5c0 4.6 3.4 7.7 8.5 9.5 5.1-1.8 8.5-4.9 8.5-9.5V7L12 3Z" />
+              <path d="M9.2 9.5h5.6M8.5 13h7M10 16.4h4" opacity=".65" />
+            </svg>
+          </div>
+          <div class="hud-wave__copy">
+            <span class="hud-eyebrow">INFESTATION</span>
+            <div class="hud-wave__row">
+              <b id="hud-wave">01</b>
+              <span class="hud-wave__word">WAVE</span>
+            </div>
+            <div class="hud-wave__meta"><span id="hud-enemies">0</span> HOSTILES REMAIN</div>
+          </div>
+          <div class="hud-wave__track"><i id="hud-wave-progress"></i></div>
+          <div class="hud-wave__countdown" id="hud-countdown"></div>
+        </div>
+
+        <div class="hud-score">
+          <span class="hud-eyebrow">COMBAT SCORE</span>
+          <div class="hud-score__value" id="hud-score">000000</div>
+          <div class="hud-score__meta">
+            <span>KILLS <b id="hud-kills">0</b></span>
+            <span class="hud-score__combo" id="hud-combo">×1.0</span>
+          </div>
+        </div>
+
+        <div class="hud-tools">
+          <button class="hud-icon" id="btn-pause" type="button" aria-label="Pause game">
+            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
+          </button>
+          <button class="hud-icon hud-icon--sound" id="btn-sound-hud" type="button" aria-label="Toggle sound">
+            <svg class="js-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>
+            <svg class="js-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="m16 9 5 6M21 9l-5 6" /></svg>
+          </button>
+        </div>
+
+        <div class="hud-vitals">
+          <div class="hud-vitals__head">
+            <span class="hud-eyebrow"><i class="hud-pulse"></i> OPERATIVE VITALS</span>
+            <span class="hud-vitals__num" id="hud-health">100</span>
+          </div>
+          <div class="hud-healthbar">
+            <i id="hud-health-bar" style="width:100%"></i>
+            <span class="hud-healthbar__ticks" aria-hidden="true"></span>
+            <span class="hud-healthbar__glow" aria-hidden="true"></span>
+          </div>
+          <div class="hud-stamina">
+            <span class="hud-stamina__label">DODGE</span>
+            <div class="hud-stamina__track"><i id="hud-stamina-bar" style="width:100%"></i></div>
+            <span class="hud-stamina__key" aria-hidden="true">SPACE</span>
+          </div>
+        </div>
+
+        <div class="hud-ammo" id="hud-ammo-panel">
+          <div class="hud-ammo__head">
+            <span class="hud-eyebrow">PRIMARY · M4 CARBINE</span>
+            <span class="hud-ammo__cal">5.56</span>
+          </div>
+          <div class="hud-ammo__numbers">
+            <b id="hud-ammo">12</b><span class="hud-ammo__slash">/</span><em id="hud-reserve">60</em>
+          </div>
+          <div class="hud-ammo__pips" id="hud-ammo-pips" aria-hidden="true"></div>
+          <div class="hud-ammo__reload" id="hud-reload">
+            <span id="hud-reload-label">RELOAD</span>
+            <div class="hud-ammo__reloadtrack"><i id="hud-reload-bar"></i></div>
+            <kbd>R</kbd>
+          </div>
+        </div>
+
+        <div class="hud-toast" id="hud-toast" role="status"></div>
+
+        <div class="wave-banner" id="wave-banner" aria-live="polite">
+          <div class="wave-banner__linewave"></div>
+          <div class="wave-banner__kicker" id="banner-kicker">SECTOR 07</div>
+          <div class="wave-banner__title" id="banner-title">WAVE 01</div>
+          <div class="wave-banner__sub" id="banner-sub">INFECTED INBOUND</div>
+          <div class="wave-banner__linewave wave-banner__linewave--b"></div>
+        </div>
+
+        <div class="hud-crosshair-canvas-wrap" aria-hidden="true"></div>
+      </div>
+
+      <!-- ══════════════════ TOUCH CONTROLS ══════════════════ -->
+      <div id="touch" class="touch" aria-hidden="true">
+        <div class="aim-zone" id="aim-zone">
+          <div class="aim-zone__hint"><span>DRAG TO AIM</span><b>FIRE</b></div>
+        </div>
+
+        <div class="joystick" id="joystick">
+          <div class="joystick__ring" aria-hidden="true"></div>
+          <div class="joystick__ticks" aria-hidden="true"></div>
+          <div class="joystick__knob" id="joystick-knob"><span></span></div>
+          <div class="joystick__label">MOVE</div>
+        </div>
+
+        <button class="touch-btn touch-btn--dodge" id="btn-touch-dodge" type="button" aria-label="Dodge roll">DODGE</button>
+        <button class="touch-btn touch-btn--reload" id="btn-touch-reload" type="button" aria-label="Reload weapon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2" /><path d="M20 4v7h-7" /></svg>
+          <span>RELOAD</span>
+        </button>
+        <button class="touch-btn touch-btn--fire" id="btn-touch-fire" type="button" aria-label="Fire weapon">
+          <span class="touch-btn__ring" aria-hidden="true"></span>
+          <span class="touch-btn__label">FIRE</span>
+        </button>
+      </div>
+
+      <!-- ══════════════════ MAIN MENU ══════════════════ -->
+      <section id="screen-menu" class="screen screen--menu is-active" aria-label="Main menu">
+        <header class="menu-top">
+          <div class="status-line">
+            <span class="status-line__dot"></span>
+            <span>SECTOR 07 · CONTAINMENT FAILED</span>
+            <span class="status-line__sep"></span>
+            <span class="status-line__muted">NIGHT 019</span>
+          </div>
+          <div class="menu-utilities">
+            <button class="utility-btn" id="btn-menu-sound" type="button" aria-label="Toggle sound">
+              <svg class="js-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>
+              <svg class="js-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="m16 9 5 6M21 9l-5 6" /></svg>
+              <span class="utility-btn__label">SOUND ON</span>
+            </button>
+            <button class="utility-btn" id="btn-fullscreen" type="button" aria-label="Enter fullscreen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+              <span class="utility-btn__label">FULLSCREEN</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="menu-main">
+          <div class="menu-left">
+            <div class="logo-block">
+              <div class="logo-eyebrow"><span class="logo-eyebrow__line"></span><span>SURVIVAL PROTOCOL // 07</span></div>
+              <h1 class="logo" aria-label="Dead Zone">
+                <span class="logo__line logo__line--dead">
+                  <span class="logo__text" data-text="DEAD">DEAD</span>
+                  <span class="logo__slash" aria-hidden="true"></span>
+                </span>
+                <span class="logo__line logo__line--zone">
+                  <span class="logo__text" data-text="ZONE">ZONE</span>
+                  <span class="logo__tag" aria-hidden="true">OUTBREAK<br />ZONE 07</span>
+                </span>
+              </h1>
+              <div class="logo-sub">
+                <span class="logo-sub__rule"></span>
+                <span class="logo-sub__text">SURVIVE THE NIGHT</span>
+                <span class="logo-sub__rule"></span>
+              </div>
+              <p class="logo-desc">
+                The city is gone. The dead are not. Hold the line, scavenge what you can,
+                and make every round count.
+              </p>
+            </div>
+
+            <nav class="menu-actions" aria-label="Main menu">
+              <button class="menu-btn menu-btn--play" id="btn-play" type="button">
+                <span class="menu-btn__index">01</span>
+                <span class="menu-btn__body">
+                  <span class="menu-btn__label">PLAY</span>
+                  <span class="menu-btn__hint">DEPLOY INTO SECTOR 07</span>
+                </span>
+                <span class="menu-btn__arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                </span>
+              </button>
+
+              <button class="menu-btn" id="btn-howto" type="button">
+                <span class="menu-btn__index">02</span>
+                <span class="menu-btn__body">
+                  <span class="menu-btn__label">HOW TO PLAY</span>
+                  <span class="menu-btn__hint">FIELD MANUAL</span>
+                </span>
+                <span class="menu-btn__arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                </span>
+              </button>
+
+              <button class="menu-btn" id="btn-settings" type="button">
+                <span class="menu-btn__index">03</span>
+                <span class="menu-btn__body">
+                  <span class="menu-btn__label">SETTINGS</span>
+                  <span class="menu-btn__hint">SYSTEM CONFIG</span>
+                </span>
+                <span class="menu-btn__arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                </span>
+              </button>
+            </nav>
+
+            <div class="menu-record">
+              <div class="menu-record__cell">
+                <span class="hud-eyebrow">BEST SCORE</span>
+                <b class="mono" id="menu-best">000000</b>
+              </div>
+              <div class="menu-record__divider"></div>
+              <div class="menu-record__cell">
+                <span class="hud-eyebrow">HIGHEST WAVE</span>
+                <b class="mono" id="menu-wave">01</b>
+              </div>
+              <div class="menu-record__divider"></div>
+              <div class="menu-record__cell">
+                <span class="hud-eyebrow">TOTAL KILLS</span>
+                <b class="mono" id="menu-kills">0</b>
+              </div>
+            </div>
+          </div>
+
+          <aside class="menu-dossier" aria-label="Situation report">
+            <div class="dossier__top">
+              <span class="dossier__code">SITREP // 07-19</span>
+              <span class="dossier__live"><i></i> LIVE</span>
+            </div>
+            <h2 class="dossier__title">THE CITY<br /><span>IS LOST.</span></h2>
+            <p class="dossier__text">
+              Evacuation failed at 02:40. Quarantine lines are overrun. You are the last
+              asset in the dead zone — hold out as long as you can.
+            </p>
+            <dl class="dossier__list">
+              <div><dt>THREAT LEVEL</dt><dd class="is-critical">CRITICAL</dd></div>
+              <div><dt>LOCATION</dt><dd>DOWNTOWN · SECTOR 07</dd></div>
+              <div><dt>EXTRACTION</dt><dd>NOT AVAILABLE</dd></div>
+              <div><dt>SUPPLIES</dt><dd>SCAVENGE FIELD DROPS</dd></div>
+            </dl>
+            <div class="dossier__footer">
+              <span>HOLD UNTIL DAWN</span>
+              <span class="dossier__barcode" aria-hidden="true"></span>
+            </div>
+            <div class="dossier__stamp" aria-hidden="true">DENIED</div>
+          </aside>
+        </div>
+
+        <footer class="menu-bottom">
+          <div class="menu-controls">
+            <span class="menu-controls__item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
+            <span class="menu-controls__item"><kbd>LMB</kbd> FIRE</span>
+            <span class="menu-controls__item"><kbd>R</kbd> RELOAD</span>
+            <span class="menu-controls__item"><kbd>SPACE</kbd> DODGE</span>
+            <span class="menu-controls__item"><kbd>ESC</kbd> PAUSE</span>
+          </div>
+          <div class="menu-build">
+            <span>BUILD 1.0.0</span>
+            <span class="menu-build__sep">/</span>
+            <span>NIGHTFALL ENGINE</span>
+          </div>
+        </footer>
+      </section>
+
+      <!-- ══════════════════ PAUSE ══════════════════ -->
+      <section id="screen-pause" class="screen screen--overlay" aria-label="Game paused" aria-hidden="true">
+        <div class="overlay-dim"></div>
+        <div class="overlay-panel pause-panel">
+          <div class="panel-ticks" aria-hidden="true"></div>
+          <header class="overlay-head">
+            <span class="eyebrow">// TACTICAL HOLD</span>
+            <h2 class="overlay-title">PAUSED</h2>
+            <p class="overlay-sub">Take a breath. The dead won't.</p>
+          </header>
+          <div class="overlay-actions">
+            <button class="action-btn action-btn--primary" id="btn-resume" type="button">
+              <span>RESUME</span>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            </button>
+            <button class="action-btn" id="btn-pause-settings" type="button"><span>SETTINGS</span><span class="action-btn__key">04</span></button>
+            <button class="action-btn" id="btn-pause-restart" type="button"><span>RESTART RUN</span><span class="action-btn__key">↻</span></button>
+            <button class="action-btn action-btn--ghost" id="btn-pause-menu" type="button"><span>ABANDON · MAIN MENU</span></button>
+          </div>
+          <div class="pause-readout">
+            <div><span>WAVE</span><b id="pause-wave">01</b></div>
+            <div><span>SCORE</span><b id="pause-score">0</b></div>
+            <div><span>KILLS</span><b id="pause-kills">0</b></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════ GAME OVER ══════════════════ -->
+      <section id="screen-gameover" class="screen screen--overlay screen--gameover" aria-label="Game over" aria-hidden="true">
+        <div class="overlay-dim overlay-dim--red"></div>
+        <div class="overlay-panel gameover-panel">
+          <div class="gameover-top">
+            <span class="eyebrow">// SIGNAL LOST</span>
+            <span class="gameover-tag" id="gameover-tag">RUN TERMINATED</span>
+          </div>
+          <h2 class="overlay-title overlay-title--dead">YOU DIED</h2>
+          <p class="overlay-sub">The dead zone claims another. Your stand is recorded.</p>
+
+          <div class="record-badge" id="record-badge" hidden><span>★</span> NEW PERSONAL BEST</div>
+
+          <div class="stats-grid">
+            <div class="stat">
+              <span class="stat__label">FINAL SCORE</span>
+              <b class="stat__value mono" id="go-score">0</b>
+            </div>
+            <div class="stat">
+              <span class="stat__label">WAVE REACHED</span>
+              <b class="stat__value mono" id="go-wave">1</b>
+            </div>
+            <div class="stat">
+              <span class="stat__label">KILLS</span>
+              <b class="stat__value mono" id="go-kills">0</b>
+            </div>
+            <div class="stat">
+              <span class="stat__label">ACCURACY</span>
+              <b class="stat__value mono" id="go-accuracy">0%</b>
+            </div>
+            <div class="stat">
+              <span class="stat__label">SURVIVED</span>
+              <b class="stat__value mono" id="go-time">00:00</b>
+            </div>
+            <div class="stat">
+              <span class="stat__label">BEST SCORE</span>
+              <b class="stat__value stat__value--gold mono" id="go-best">0</b>
+            </div>
+          </div>
+
+          <div class="overlay-actions overlay-actions--row">
+            <button class="action-btn action-btn--primary" id="btn-retry" type="button">
+              <span>RETRY</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 6.2" /><path d="M20 4v7h-7" /></svg>
+            </button>
+            <button class="action-btn" id="btn-go-menu" type="button"><span>MAIN MENU</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════ HOW TO PLAY ══════════════════ -->
+      <div id="modal-howto" class="modal" role="dialog" aria-modal="true" aria-labelledby="howto-title" aria-hidden="true">
+        <div class="modal__backdrop" data-close="howto"></div>
+        <div class="modal__panel modal__panel--wide">
+          <div class="panel-ticks" aria-hidden="true"></div>
+          <header class="modal__head">
+            <div>
+              <span class="eyebrow">// FIELD MANUAL · 07</span>
+              <h2 class="modal__title" id="howto-title">HOW TO PLAY</h2>
+            </div>
+            <button class="modal__close" type="button" data-close="howto" aria-label="Close field manual">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+
+          <div class="howto-grid">
+            <section class="howto-card">
+              <h3><span>01</span> PC CONTROLS</h3>
+              <ul class="keylist">
+                <li><span class="keylist__keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span></li>
+                <li><span class="keylist__keys"><kbd>MOUSE</kbd></span><span>Aim</span></li>
+                <li><span class="keylist__keys"><kbd>LMB</kbd></span><span>Fire (hold for auto)</span></li>
+                <li><span class="keylist__keys"><kbd>R</kbd></span><span>Reload</span></li>
+                <li><span class="keylist__keys"><kbd>SPACE</kbd></span><span>Dodge roll · brief i-frames</span></li>
+                <li><span class="keylist__keys"><kbd>ESC</kbd></span><span>Pause / resume</span></li>
+              </ul>
+            </section>
+            <section class="howto-card">
+              <h3><span>02</span> MOBILE CONTROLS</h3>
+              <ul class="keylist">
+                <li><span class="keylist__keys"><em class="touchdot touchdot--move"></em></span><span>Left stick — move 360°</span></li>
+                <li><span class="keylist__keys"><em class="touchdot touchdot--aim"></em></span><span>Drag right side — aim &amp; fire</span></li>
+                <li><span class="keylist__keys"><kbd>FIRE</kbd></span><span>Hold for auto-aim fire</span></li>
+                <li><span class="keylist__keys"><kbd>RELOAD</kbd></span><span>Swap magazine</span></li>
+                <li><span class="keylist__keys"><kbd>DODGE</kbd></span><span>Escape a grab</span></li>
+              </ul>
+            </section>
+            <section class="howto-card howto-card--mission">
+              <h3><span>03</span> OBJECTIVE</h3>
+              <p>
+                Endless waves. Every wave is larger, faster and meaner. Clear the sector,
+                scavenge ammo and medkits from the fallen, and push your score higher.
+              </p>
+              <p class="howto-tip">
+                <b>TACTICAL NOTES</b> — Zombies drop supplies. Reload behind cover, not in
+                the open. Chain kills to build a score multiplier. Dodge grants a moment
+                of invulnerability.
+              </p>
+            </section>
+          </div>
+
+          <footer class="modal__foot">
+            <span class="modal-foot-note">SURVIVE THE NIGHT · DEAD ZONE</span>
+            <button class="action-btn action-btn--primary" type="button" data-close="howto"><span>ACKNOWLEDGE</span></button>
+          </footer>
+        </div>
+      </div>
+
+      <!-- ══════════════════ SETTINGS ══════════════════ -->
+      <div id="modal-settings" class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-hidden="true">
+        <div class="modal__backdrop" data-close="settings"></div>
+        <div class="modal__panel">
+          <div class="panel-ticks" aria-hidden="true"></div>
+          <header class="modal__head">
+            <div>
+              <span class="eyebrow">// SYSTEM CONFIG</span>
+              <h2 class="modal__title" id="settings-title">SETTINGS</h2>
+            </div>
+            <button class="modal__close" type="button" data-close="settings" aria-label="Close settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+
+          <div class="settings-body">
+            <div class="setting-group">
+              <span class="setting-group__label">AUDIO</span>
+              <div class="setting-row">
+                <div class="setting-row__copy"><span>Sound effects</span><small>Weapons, impacts, ambience</small></div>
+                <button class="switch" data-toggle="sound" type="button" role="switch" aria-checked="true"><i></i><span class="switch__state">ON</span></button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-row__copy"><span>Music</span><small>Low-frequency dread</small></div>
+                <button class="switch" data-toggle="music" type="button" role="switch" aria-checked="true"><i></i><span class="switch__state">ON</span></button>
+              </div>
+            </div>
+
+            <div class="setting-group">
+              <span class="setting-group__label">COMBAT</span>
+              <div class="setting-row setting-row--slider">
+                <div class="setting-row__copy"><span>Aim sensitivity</span><small>Turn responsiveness</small></div>
+                <div class="slider-wrap">
+                  <input id="setting-sensitivity" type="range" min="1" max="10" step="1" value="6" aria-label="Aim sensitivity" />
+                  <output id="setting-sensitivity-value">06</output>
+                </div>
+              </div>
+              <div class="setting-row setting-row--slider">
+                <div class="setting-row__copy"><span>Aim assist</span><small>Magnetism toward targets</small></div>
+                <div class="slider-wrap">
+                  <input id="setting-assist" type="range" min="0" max="100" step="5" value="60" aria-label="Aim assist" />
+                  <output id="setting-assist-value">60%</output>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-row__copy"><span>Screen shake</span><small>Impact feedback</small></div>
+                <button class="switch" data-toggle="shake" type="button" role="switch" aria-checked="true"><i></i><span class="switch__state">ON</span></button>
+              </div>
+            </div>
+
+            <div class="setting-group">
+              <span class="setting-group__label">SYSTEM</span>
+              <div class="setting-row">
+                <div class="setting-row__copy"><span>Graphics quality</span><small>Particles, fog &amp; resolution</small></div>
+                <div class="segmented" role="group" aria-label="Graphics quality">
+                  <button type="button" data-quality="low">LOW</button>
+                  <button type="button" data-quality="medium">MED</button>
+                  <button type="button" data-quality="high">HIGH</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-row__copy"><span>Touch controls</span><small>Virtual stick &amp; buttons</small></div>
+                <div class="segmented" role="group" aria-label="Touch controls">
+                  <button type="button" data-touch="auto">AUTO</button>
+                  <button type="button" data-touch="on">ON</button>
+                  <button type="button" data-touch="off">OFF</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <footer class="modal__foot">
+            <span class="modal-foot-note">Changes save automatically</span>
+            <button class="action-btn action-btn--primary" type="button" data-close="settings"><span>RETURN</span></button>
+          </footer>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

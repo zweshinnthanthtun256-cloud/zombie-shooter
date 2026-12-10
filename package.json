@@ -1,0 +1,17 @@
+{
+  "name": "dead-zone-survival",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "DEAD ZONE: SURVIVAL — a polished top-down zombie survival shooter",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.1.0"
+  }
+}

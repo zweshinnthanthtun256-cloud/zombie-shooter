@@ -1,0 +1,132 @@
+[
+  {
+    "name": "desktop boot",
+    "ok": true,
+    "detail": "{\"hasGame\":true,\"phase\":\"menu\",\"bodyClass\":\"state-menu\",\"font\":\"Anton, Impact, Haettenschweiler, sans-serif\"}"
+  },
+  {
+    "name": "start run",
+    "ok": true,
+    "detail": "{\"phase\":\"playing\",\"body\":\"state-playing\",\"hudVisible\":true,\"menuHidden\":true,\"health\":100,\"ammo\":12,\"wave\":1}"
+  },
+  {
+    "name": "WASD movement",
+    "ok": true,
+    "detail": "dx=123.5"
+  },
+  {
+    "name": "shooting consumes ammo",
+    "ok": true,
+    "detail": "{\"ammoBefore\":12,\"ammo\":9,\"fired\":3,\"bullets\":2}"
+  },
+  {
+    "name": "reload flow",
+    "ok": true,
+    "detail": "{\"reloading\":false,\"ammo\":12,\"mag\":12}"
+  },
+  {
+    "name": "pause via ESC",
+    "ok": true,
+    "detail": "{\"phase\":\"paused\",\"pauseActive\":true,\"body\":\"state-paused\"}"
+  },
+  {
+    "name": "resume",
+    "ok": true,
+    "detail": "playing"
+  },
+  {
+    "name": "zombie contact damages player",
+    "ok": true,
+    "detail": "{\"before\":100,\"after\":82,\"zombies\":1}"
+  },
+  {
+    "name": "game over screen",
+    "ok": true,
+    "detail": "{\"phase\":\"gameover\",\"screenActive\":true,\"score\":\"0\",\"body\":\"state-gameover\"}"
+  },
+  {
+    "name": "retry restarts cleanly",
+    "ok": true,
+    "detail": "{\"phase\":\"playing\",\"health\":100,\"wave\":1,\"score\":0}"
+  },
+  {
+    "name": "settings modal opens",
+    "ok": true,
+    "detail": "{\"open\":true,\"sliders\":2}"
+  },
+  {
+    "name": "ESC closes settings without resuming",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "return to main menu",
+    "ok": true,
+    "detail": "{\"phase\":\"menu\",\"menuActive\":true,\"hudHidden\":true}"
+  },
+  {
+    "name": "how-to modal opens",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "canvas renders content",
+    "ok": true,
+    "detail": "avg=50.9"
+  },
+  {
+    "name": "desktop console errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mobile no horizontal overflow",
+    "ok": true,
+    "detail": "{\"scrollW\":390,\"innerW\":390,\"touchDetect\":true}"
+  },
+  {
+    "name": "mobile touch controls active",
+    "ok": true,
+    "detail": "{\"isTouch\":true,\"touchActive\":true,\"phase\":\"playing\"}"
+  },
+  {
+    "name": "portrait HUD panels do not overlap touch controls",
+    "ok": true,
+    "detail": "{\"waveHealthGap\":9,\"ammoReloadGap\":40}"
+  },
+  {
+    "name": "virtual joystick moves player",
+    "ok": true,
+    "detail": "d=159.8"
+  },
+  {
+    "name": "touch fire auto-aims and hits",
+    "ok": true,
+    "detail": "{\"fired\":7,\"hits\":2,\"ammo\":5}"
+  },
+  {
+    "name": "aim-zone drag fires",
+    "ok": true,
+    "detail": "7 -> 11"
+  },
+  {
+    "name": "mobile pause hides touch controls",
+    "ok": true,
+    "detail": "{\"phase\":\"paused\",\"pauseActive\":true,\"touchActive\":false}"
+  },
+  {
+    "name": "mobile console errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "landscape fits viewport",
+    "ok": true,
+    "detail": "{\"scrollW\":844,\"scrollH\":390,\"innerW\":844,\"innerH\":390,\"hud\":true}"
+  },
+  {
+    "name": "landscape console errors",
+    "ok": true,
+    "detail": ""
+  }
+]
