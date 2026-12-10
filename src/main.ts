@@ -6,6 +6,7 @@ import { TouchControls } from './core/touch';
 import { Game } from './game/game';
 import { UI } from './ui/ui';
 
+
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas');
 const touchRoot = document.querySelector<HTMLElement>('#touch');
 
