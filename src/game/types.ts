@@ -1,6 +1,6 @@
 export type GamePhase = 'menu' | 'playing' | 'paused' | 'dying' | 'gameover';
 export type WavePhase = 'prep' | 'spawning' | 'active' | 'intermission';
-export type EnemyType = 'walker' | 'runner' | 'brute';
+export type EnemyType = 'walker' | 'runner' | 'brute' | 'boss';
 export type PickupType = 'ammo' | 'medkit';
 export type ObstacleKind =
   | 'car'
@@ -42,6 +42,7 @@ export interface HudState {
   phase: WavePhase;
   coins: number;
   weaponName: string;
+  dayPhase: string;
 }
 
 export interface FloatingText {

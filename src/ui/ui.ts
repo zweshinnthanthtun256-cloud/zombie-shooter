@@ -2,7 +2,7 @@ import type { AudioManager } from '../core/audio';
 import { Settings, loadStats, type MetaStats } from '../core/settings';
 import { formatScore, formatTime } from '../core/utils';
 import type { HudState, RunStats } from '../game/types';
-import { Arsenal, UPGRADE_INFO, WEAPONS, type UpgradeCategory, type WeaponDefinition, type WeaponId } from '../game/arsenal';
+import { AMMO_RESERVE_CAP, Arsenal, UPGRADE_INFO, WEAPONS, type UpgradeCategory, type WeaponDefinition, type WeaponId } from '../game/arsenal';
 
 export interface UIActions {
   play: () => void;
@@ -12,6 +12,7 @@ export interface UIActions {
   menu: () => void;
   selectWeapon: (id: WeaponId, refill?: boolean) => void;
   weaponUpgraded: (id: WeaponId) => void;
+  buyAmmo: (id: WeaponId) => void;
 }
 
 const noop = (): void => undefined;
@@ -25,6 +26,7 @@ export class UI {
     menu: noop,
     selectWeapon: () => undefined,
     weaponUpgraded: () => undefined,
+    buyAmmo: () => undefined,
   };
 
   readonly settings: Settings;
@@ -68,6 +70,7 @@ export class UI {
     multiplier: -1,
     coins: -1,
     weaponName: '',
+    dayPhase: '',
     hostiles: -1,
     waveProgress: -1,
     countdown: '',
@@ -162,6 +165,7 @@ export class UI {
     this.q('#btn-shop').addEventListener('click', () => this.openShop());
     this.q('#btn-pause-shop').addEventListener('click', () => this.openShop());
     this.q('#btn-shop-close').addEventListener('click', () => this.closeShop());
+    this.q('#btn-map').addEventListener('click', () => this.toggleMap());
     this.q('#btn-pause').addEventListener('click', () => this.actions.pause());
     this.q('#btn-resume').addEventListener('click', () => this.actions.resume());
     this.q('#btn-pause-restart').addEventListener('click', () => this.actions.restart());
@@ -191,6 +195,8 @@ export class UI {
           this.actions.weaponUpgraded(id);
           this.showToast(`${UPGRADE_INFO[category].label.toUpperCase()} UPGRADED`);
         } else this.showToast('INSUFFICIENT COINS');
+      } else if (action === 'ammo') {
+        this.actions.buyAmmo(id);
       }
       this.refreshArsenal();
     });
@@ -312,6 +318,30 @@ export class UI {
 
   // ────────────────────────────────────────────────────────────── weapon arsenal
 
+  toggleMap(): void {
+    const map = this.q('#hud-map');
+    const open = !map.classList.contains('is-open');
+    map.classList.toggle('is-open', open);
+    map.style.transition = 'none';
+    map.style.opacity = open ? '1' : '0';
+    map.style.visibility = open ? 'visible' : 'hidden';
+    map.style.transform = open ? 'none' : 'translateY(-8px) scale(.98)';
+    map.setAttribute('aria-hidden', String(!open));
+    this.q('#btn-map').setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('is-map-open', open);
+  }
+
+  private hideMap(): void {
+    const map = this.q('#hud-map');
+    map.classList.remove('is-open');
+    map.style.opacity = '0';
+    map.style.visibility = 'hidden';
+    map.style.transform = 'translateY(-8px) scale(.98)';
+    map.setAttribute('aria-hidden', 'true');
+    this.q('#btn-map').setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('is-map-open');
+  }
+
   openShop(): void {
     this.shopReturn = this.pauseScreen.classList.contains('is-active') ? 'paused' : 'menu';
     this.closeSettings();
@@ -346,12 +376,14 @@ export class UI {
     });
     const weaponLabel = document.querySelector<HTMLElement>('#hud-weapon-name');
     if (weaponLabel) weaponLabel.textContent = this.arsenal.selectedWeapon.name.toUpperCase();
+    const caliber = document.querySelector<HTMLElement>('#hud-ammo-caliber');
+    if (caliber) caliber.textContent = this.arsenal.selectedWeapon.caliber;
     if (this.shopScreen.classList.contains('is-active')) this.renderShop();
   }
 
   private weaponIllustration(weapon: WeaponDefinition): string {
     const accent = weapon.accent;
-    const barrel = weapon.id === 'pistol' ? '126' : weapon.id === 'shotgun' ? '176' : weapon.id === 'sniper' ? '190' : '164';
+    const barrel = weapon.id === 'pistol' ? '126' : weapon.id === 'shotgun' ? '176' : weapon.id === 'sniper' ? '190' : weapon.id === 'carbine' ? '174' : '164';
     const stock = weapon.id === 'pistol' ? '' : '<path d="M37 39H14L5 33v18l10-6h22" fill="#252a28" stroke="#66705d" stroke-width="2"/>';
     const magazine = weapon.id === 'pistol'
       ? '<path d="M67 52h15l-2 17H68z" fill="#171b1b" stroke="#596154" stroke-width="2"/>'
@@ -384,6 +416,10 @@ export class UI {
     const weapon = this.arsenal.weapon(this.shopSelection);
     const owned = this.arsenal.isOwned(weapon.id);
     const stats = this.arsenal.stats(weapon.id);
+    const ammo = this.arsenal.ammoLoadout(weapon.id);
+    const ammoCost = this.arsenal.ammoCost(weapon.id);
+    const ammoCrate = Math.min(stats.magazine * 3, AMMO_RESERVE_CAP - ammo.reserve);
+    const ammoButtonText = !owned ? 'WEAPON REQUIRED' : ammoCrate <= 0 ? 'RESERVE FULL' : this.arsenal.data.coins < ammoCost ? 'INSUFFICIENT COINS' : `RESTOCK · ${ammoCost} ¢`;
     const action = !owned
       ? `<button class="arsenal-action" type="button" data-shop-action="buy" ${this.arsenal.data.coins < weapon.price ? 'disabled' : ''}>${this.arsenal.data.coins < weapon.price ? 'NOT ENOUGH COINS' : `BUY · ${weapon.price.toLocaleString('en-US')} ¢`}</button>`
       : this.arsenal.data.selected === weapon.id
@@ -417,6 +453,7 @@ export class UI {
     detail.innerHTML = `<div class="weapon-detail__hero" style="--weapon-accent:${weapon.accent}"><div class="weapon-detail__art">${this.weaponIllustration(weapon)}</div><div class="weapon-detail__title"><span class="eyebrow">${weapon.role}</span><h3>${weapon.name}</h3><span>${weapon.caliber} · ${weapon.pellets > 1 ? `${weapon.pellets} PELLET LOAD` : 'SINGLE PROJECTILE'}</span></div></div>
       <div class="weapon-stat-grid">${currentStats.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
       <div class="weapon-detail__action">${action}</div>
+      <div class="ammo-market"><div><span class="eyebrow">// FIELD AMMUNITION</span><b>${ammo.loaded} LOADED <i>·</i> ${ammo.reserve} RESERVE</b><small>CRATE ADDS UP TO ${stats.magazine * 3} ROUNDS</small></div><button class="ammo-buy" type="button" data-shop-action="ammo" ${!owned || ammoCrate <= 0 || this.arsenal.data.coins < ammoCost ? 'disabled' : ''}>${ammoButtonText}</button></div>
       <div class="upgrade-heading"><div><span class="eyebrow">// WEAPON MODIFICATIONS</span><h4>UPGRADE TREE</h4></div><small>5 LEVELS EACH</small></div>
       <div class="upgrade-list">${upgradeRows}</div>`;
   }
@@ -453,6 +490,7 @@ export class UI {
   showMenu(): void {
     this.playingState = false;
     this.hideScreens();
+    this.hideMap();
     this.menuScreen.classList.add('is-active');
     this.menuScreen.setAttribute('aria-hidden', 'false');
     this.hud.classList.remove('is-visible');
@@ -467,6 +505,7 @@ export class UI {
   showGame(): void {
     this.playingState = true;
     this.hideScreens();
+    this.hideMap();
     this.hud.classList.add('is-visible');
     this.hud.setAttribute('aria-hidden', 'false');
     this.setStateMachine('playing');
@@ -610,6 +649,7 @@ export class UI {
       multiplier: -1,
       coins: -1,
       weaponName: '',
+      dayPhase: '',
       hostiles: -1,
       waveProgress: -1,
       countdown: '',
@@ -632,6 +672,12 @@ export class UI {
     if (h.weaponName !== c.weaponName) {
       c.weaponName = h.weaponName;
       this.q('#hud-weapon-name').textContent = h.weaponName.toUpperCase();
+      this.q('#hud-ammo-caliber').textContent = this.arsenal.selectedWeapon.caliber;
+    }
+    if (h.dayPhase !== c.dayPhase) {
+      c.dayPhase = h.dayPhase;
+      this.q('#hud-day-phase').textContent = h.dayPhase;
+      this.q('#hud-cycle').dataset.phase = h.dayPhase.toLowerCase();
     }
 
     if (h.health !== c.health) {

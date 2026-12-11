@@ -16,6 +16,9 @@ export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private lightCanvas: HTMLCanvasElement;
   private lctx: CanvasRenderingContext2D;
+  private readonly mapCanvas: HTMLCanvasElement;
+  private readonly mapCtx: CanvasRenderingContext2D;
+  private mapLastDraw = -1;
   private fogSprite: HTMLCanvasElement;
   private fogLayers: FogLayer[] = [];
   private settings: Settings;
@@ -32,6 +35,8 @@ export class Renderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.settings = settings;
+    this.mapCanvas = document.querySelector<HTMLCanvasElement>('#map-canvas')!;
+    this.mapCtx = this.mapCanvas.getContext('2d')!;
     this.lightCanvas = document.createElement('canvas');
     this.lctx = this.lightCanvas.getContext('2d')!;
     this.fogSprite = this.makeFogSprite();
@@ -42,6 +47,7 @@ export class Renderer {
     window.addEventListener('orientationchange', this.onResize);
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', this.onResize);
+      window.visualViewport.addEventListener('scroll', this.onResize);
     }
   }
 
@@ -101,8 +107,9 @@ export class Renderer {
 
   resize(): void {
     if (this.disposed) return;
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
+    const viewport = window.visualViewport;
+    const w = Math.max(1, Math.round(viewport?.width || document.documentElement.clientWidth || window.innerWidth));
+    const h = Math.max(1, Math.round(viewport?.height || document.documentElement.clientHeight || window.innerHeight));
     const dpr = Math.min(window.devicePixelRatio || 1, this.dprCap);
     this.w = w;
     this.h = h;
@@ -164,6 +171,7 @@ export class Renderer {
     this.renderLighting(game);
     this.renderWarmGlows(game);
     this.renderFog(game);
+    this.renderDayNightTint(game);
 
     // ── screen-space overlays
     if (game.flashAlpha > 0.002) {
@@ -188,6 +196,103 @@ export class Renderer {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     }
+    this.renderMinimap(game);
+  }
+
+  private renderDayNightTint(game: Game): void {
+    const ctx = this.ctx;
+    const night = 1 - game.daylight;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = game.daylight > 0.45 ? 0.025 + game.daylight * 0.035 : night * 0.13;
+    ctx.fillStyle = game.daylight > 0.45 ? '#d0c8a9' : '#102038';
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  private renderMinimap(game: Game): void {
+    const panel = document.querySelector('#hud-map');
+    if (!panel?.classList.contains('is-open')) return;
+    if (game.elapsed - this.mapLastDraw < 0.1) return;
+    this.mapLastDraw = game.elapsed;
+
+    const ctx = this.mapCtx;
+    const width = this.mapCanvas.width;
+    const height = this.mapCanvas.height;
+    const pad = 8;
+    const scale = Math.min((width - pad * 2) / 2800, (height - pad * 2) / 2000);
+    const mapW = 2800 * scale;
+    const mapH = 2000 * scale;
+    const ox = (width - mapW) / 2;
+    const oy = (height - mapH) / 2;
+    const point = (x: number, y: number): { x: number; y: number } => ({ x: ox + x * scale, y: oy + y * scale });
+
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#0b1112';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#151d1d';
+    ctx.fillRect(ox, oy, mapW, mapH);
+    ctx.fillStyle = '#202827';
+    const roadTop = point(0, 850);
+    ctx.fillRect(ox, roadTop.y, mapW, 300 * scale);
+    const roadLeft = point(1200, 0);
+    ctx.fillRect(roadLeft.x, oy, 400 * scale, mapH);
+    ctx.strokeStyle = 'rgba(190,174,120,.2)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(ox, point(0, 1000).y);
+    ctx.lineTo(ox + mapW, point(0, 1000).y);
+    ctx.moveTo(point(1400, 0).x, oy);
+    ctx.lineTo(point(1400, 0).x, oy + mapH);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (const obstacle of game.world.obstacles) {
+      const p = point(obstacle.x, obstacle.y);
+      ctx.fillStyle = obstacle.kind === 'container' ? '#53604a' : obstacle.kind === 'barrier' || obstacle.kind === 'sandbag' ? '#727366' : '#343c3a';
+      ctx.fillRect(p.x, p.y, Math.max(1.2, obstacle.w * scale), Math.max(1.2, obstacle.h * scale));
+    }
+    for (const lamp of game.world.lamps) {
+      const p = point(lamp.x, lamp.y);
+      ctx.fillStyle = 'rgba(255,190,90,.75)';
+      ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+    }
+    for (const pickup of game.pickups) {
+      const p = point(pickup.x, pickup.y);
+      ctx.fillStyle = pickup.type === 'ammo' ? '#ffc25e' : '#70df9a';
+      ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+    }
+    for (const zombie of game.zombies) {
+      if (zombie.dying) continue;
+      const p = point(zombie.x, zombie.y);
+      ctx.beginPath();
+      ctx.fillStyle = zombie.type === 'boss' ? '#ff4b43' : zombie.type === 'brute' ? '#ff834b' : '#d84148';
+      ctx.arc(p.x, p.y, zombie.type === 'boss' ? 4 : zombie.type === 'brute' ? 2.8 : 1.8, 0, TAU);
+      ctx.fill();
+      if (zombie.type === 'boss') {
+        ctx.strokeStyle = 'rgba(255,90,75,.65)';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6, 0, TAU);
+        ctx.stroke();
+      }
+    }
+    const player = point(game.player.x, game.player.y);
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(game.player.aim);
+    ctx.fillStyle = '#6fe5d0';
+    ctx.beginPath();
+    ctx.moveTo(5, 0);
+    ctx.lineTo(-4, -3.4);
+    ctx.lineTo(-2.5, 0);
+    ctx.lineTo(-4, 3.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(120,214,198,.55)';
+    ctx.strokeRect(ox + .5, oy + .5, mapW - 1, mapH - 1);
   }
 
   // ────────────────────────────────────────────────────────────── lighting
@@ -206,7 +311,8 @@ export class Renderer {
     l.setTransform(1, 0, 0, 1, 0, 0);
     l.globalCompositeOperation = 'source-over';
     l.clearRect(0, 0, lw, lh);
-    l.fillStyle = 'rgba(2,5,6,0.855)';
+    const night = 1 - game.daylight;
+    l.fillStyle = `rgba(2,5,6,${0.34 + night * 0.52})`;
     l.fillRect(0, 0, lw, lh);
     l.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     l.globalCompositeOperation = 'destination-out';
@@ -230,7 +336,7 @@ export class Renderer {
     if (game.showPlayer) {
       const p = toScreen(game.player.x, game.player.y);
       // ambient personal halo
-      punchCircle(p.x, p.y, 118 * zoom, 0.62);
+      punchCircle(p.x, p.y, 118 * zoom, 0.2 + night * 0.42);
 
       // flashlight cone
       const aim = game.player.aim;
@@ -242,9 +348,10 @@ export class Renderer {
       l.arc(p.x, p.y, radius, aim - spread, aim + spread);
       l.closePath();
       const cone = l.createRadialGradient(p.x, p.y, 8, p.x, p.y, radius);
-      cone.addColorStop(0, 'rgba(0,0,0,0.98)');
-      cone.addColorStop(0.35, 'rgba(0,0,0,0.92)');
-      cone.addColorStop(0.72, 'rgba(0,0,0,0.62)');
+      const flashlight = 0.12 + night * 0.86;
+      cone.addColorStop(0, `rgba(0,0,0,${0.98 * flashlight})`);
+      cone.addColorStop(0.35, `rgba(0,0,0,${0.92 * flashlight})`);
+      cone.addColorStop(0.72, `rgba(0,0,0,${0.62 * flashlight})`);
       cone.addColorStop(1, 'rgba(0,0,0,0)');
       l.fillStyle = cone;
       l.fill();
@@ -267,7 +374,7 @@ export class Renderer {
         continue;
       }
       const flick = 0.9 + Math.sin(game.elapsed * (1.3 + i * 0.21) + i * 2.1) * 0.045;
-      punchCircle(s.x, s.y, lamp.radius * zoom, 0.74 * flick);
+      punchCircle(s.x, s.y, lamp.radius * zoom, (0.28 + night * 0.46) * flick);
     }
 
     // fires
@@ -534,6 +641,7 @@ export class Renderer {
     window.removeEventListener('orientationchange', this.onResize);
     if (window.visualViewport) {
       window.visualViewport.removeEventListener('resize', this.onResize);
+      window.visualViewport.removeEventListener('scroll', this.onResize);
     }
   }
 }

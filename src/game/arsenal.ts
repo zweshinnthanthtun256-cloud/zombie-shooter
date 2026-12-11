@@ -1,4 +1,4 @@
-export type WeaponId = 'pistol' | 'rifle' | 'shotgun' | 'smg' | 'sniper';
+export type WeaponId = 'pistol' | 'rifle' | 'shotgun' | 'smg' | 'sniper' | 'carbine';
 export type UpgradeCategory = 'damage' | 'fireRate' | 'magazine' | 'reload' | 'accuracy';
 
 export interface WeaponDefinition {
@@ -25,11 +25,17 @@ export interface WeaponUpgrades {
   accuracy: number;
 }
 
+export interface AmmoLoadout {
+  loaded: number;
+  reserve: number;
+}
+
 export interface ArsenalSave {
   coins: number;
   owned: WeaponId[];
   selected: WeaponId;
   upgrades: Record<WeaponId, WeaponUpgrades>;
+  ammo: Record<WeaponId, AmmoLoadout>;
 }
 
 export interface WeaponStats {
@@ -48,6 +54,7 @@ export const WEAPONS: WeaponDefinition[] = [
   { id: 'shotgun', name: 'Shotgun', role: 'BREACH · CLOSE QUARTERS', price: 800, damage: 18, interval: 0.72, magazine: 6, reload: 2.05, spread: 0.205, pellets: 7, projectileSpeed: 1480, caliber: '12 GA', accent: '#ff7845' },
   { id: 'smg', name: 'SMG', role: 'COMPACT · HIGH CYCLIC RATE', price: 1000, damage: 17, interval: 0.075, magazine: 32, reload: 1.45, spread: 0.064, pellets: 1, projectileSpeed: 1820, caliber: '9MM', accent: '#ffcf7a' },
   { id: 'sniper', name: 'Sniper Rifle', role: 'PRECISION · LONG RANGE', price: 1500, damage: 115, interval: 0.92, magazine: 5, reload: 2.3, spread: 0.004, pellets: 1, projectileSpeed: 2600, caliber: '.308', accent: '#d8e2d0' },
+  { id: 'carbine', name: 'MK18 Carbine', role: 'MODERN · RAIL PLATFORM', price: 1800, damage: 34, interval: 0.102, magazine: 30, reload: 1.48, spread: 0.018, pellets: 1, projectileSpeed: 2250, caliber: '5.56', accent: '#78d6c6' },
 ];
 
 export const UPGRADE_INFO: Record<UpgradeCategory, { label: string; detail: string }> = {
@@ -66,7 +73,15 @@ const freshUpgrades = (): Record<WeaponId, WeaponUpgrades> => ({
   shotgun: { damage: 0, fireRate: 0, magazine: 0, reload: 0, accuracy: 0 },
   smg: { damage: 0, fireRate: 0, magazine: 0, reload: 0, accuracy: 0 },
   sniper: { damage: 0, fireRate: 0, magazine: 0, reload: 0, accuracy: 0 },
+  carbine: { damage: 0, fireRate: 0, magazine: 0, reload: 0, accuracy: 0 },
 });
+const freshAmmo = (): Record<WeaponId, AmmoLoadout> => Object.fromEntries(
+  WEAPONS.map((weapon) => [weapon.id, weapon.id === 'pistol'
+    ? { loaded: weapon.magazine, reserve: weapon.magazine * 4 }
+    : { loaded: 0, reserve: 0 }]),
+) as Record<WeaponId, AmmoLoadout>;
+
+export const AMMO_RESERVE_CAP = 240;
 
 export class Arsenal {
   data: ArsenalSave;
@@ -76,7 +91,7 @@ export class Arsenal {
   }
 
   private load(): ArsenalSave {
-    const base: ArsenalSave = { coins: 0, owned: ['pistol'], selected: 'pistol', upgrades: freshUpgrades() };
+    const base: ArsenalSave = { coins: 0, owned: ['pistol'], selected: 'pistol', upgrades: freshUpgrades(), ammo: freshAmmo() };
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (!raw) return base;
@@ -92,7 +107,21 @@ export class Arsenal {
       }
       const selected = validIds.includes(parsed.selected as WeaponId) && owned.includes(parsed.selected as WeaponId)
         ? parsed.selected as WeaponId : 'pistol';
-      return { coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)), owned, selected, upgrades };
+      const ammo = freshAmmo();
+      for (const id of validIds) {
+        const saved = parsed.ammo?.[id];
+        const baseMagazine = this.weapon(id).magazine;
+        const magazine = baseMagazine + upgrades[id].magazine * (baseMagazine < 10 ? 1 : 3);
+        if (!saved) {
+          if (owned.includes(id) && id !== 'pistol') ammo[id] = { loaded: magazine, reserve: magazine * 4 };
+          continue;
+        }
+        ammo[id] = {
+          loaded: Math.max(0, Math.min(magazine, Math.floor(Number(saved.loaded) || 0))),
+          reserve: Math.max(0, Math.min(AMMO_RESERVE_CAP, Math.floor(Number(saved.reserve) || 0))),
+        };
+      }
+      return { coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)), owned, selected, upgrades, ammo };
     } catch {
       return base;
     }
@@ -109,6 +138,28 @@ export class Arsenal {
   isOwned(id: WeaponId): boolean { return this.data.owned.includes(id); }
   level(id: WeaponId, category: UpgradeCategory): number { return this.data.upgrades[id][category]; }
   weapon(id: WeaponId): WeaponDefinition { return WEAPONS.find((weapon) => weapon.id === id) ?? WEAPONS[0]; }
+  ammoLoadout(id: WeaponId): AmmoLoadout { return this.data.ammo[id]; }
+
+  setAmmoLoadout(id: WeaponId, loaded: number, reserve: number): void {
+    this.data.ammo[id] = {
+      loaded: Math.max(0, Math.min(this.stats(id).magazine, Math.floor(loaded))),
+      reserve: Math.max(0, Math.min(AMMO_RESERVE_CAP, Math.floor(reserve))),
+    };
+    this.save();
+  }
+
+  ammoCost(id: WeaponId): number { return Math.max(40, Math.ceil(this.stats(id).magazine * 1.5)); }
+
+  buyAmmo(id: WeaponId): boolean {
+    const cost = this.ammoCost(id);
+    const loadout = this.data.ammo[id];
+    if (!this.isOwned(id) || this.data.coins < cost || loadout.reserve >= AMMO_RESERVE_CAP) return false;
+    const supply = Math.min(this.stats(id).magazine * 3, AMMO_RESERVE_CAP - loadout.reserve);
+    this.data.coins -= cost;
+    loadout.reserve += supply;
+    this.save();
+    return true;
+  }
 
   stats(id: WeaponId): WeaponStats {
     const base = this.weapon(id);
@@ -135,6 +186,8 @@ export class Arsenal {
     this.data.coins -= weapon.price;
     this.data.owned.push(id);
     this.data.selected = id;
+    const magazine = this.stats(id).magazine;
+    this.data.ammo[id] = { loaded: magazine, reserve: magazine * 4 };
     this.save();
     return true;
   }

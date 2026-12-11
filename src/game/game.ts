@@ -63,6 +63,20 @@ export class Game {
   time = 0;
   elapsed = 0;
   runTime = 0;
+  private readonly dayNightCycleSeconds = 180;
+
+  get daylight(): number {
+    const phase = (this.runTime % this.dayNightCycleSeconds) / this.dayNightCycleSeconds;
+    return 0.5 - Math.cos(phase * TAU) * 0.5;
+  }
+
+  get dayPhase(): string {
+    const phase = (this.runTime % this.dayNightCycleSeconds) / this.dayNightCycleSeconds;
+    if (phase < 0.12 || phase >= 0.88) return 'NIGHT';
+    if (phase < 0.25) return 'DAWN';
+    if (phase < 0.72) return 'DAY';
+    return 'DUSK';
+  }
 
   wave = 1;
   wavePhase: WavePhase = 'prep';
@@ -88,6 +102,7 @@ export class Game {
   private readonly input: Input;
   private readonly touch: TouchControls;
   private readonly arsenal: Arsenal;
+  private equippedWeaponId: WeaponId;
   private readonly canvas: HTMLCanvasElement;
 
   private raf = 0;
@@ -118,6 +133,7 @@ export class Game {
     this.input = input;
     this.touch = touch;
     this.arsenal = arsenal;
+    this.equippedWeaponId = arsenal.data.selected;
 
     this.renderer = new Renderer(canvas, settings);
     this.particles = new ParticleSystem(this.qualityMultiplier());
@@ -274,6 +290,9 @@ export class Game {
 
   startRun(): void {
     void this.audio.unlock();
+    if (this.phase === 'playing' || this.phase === 'paused') {
+      this.arsenal.setAmmoLoadout(this.equippedWeaponId, this.player.ammo, this.player.reserve);
+    }
     this.world.clearDecals();
     this.zombies = [];
     this.bullets = [];
@@ -339,6 +358,9 @@ export class Game {
   }
 
   goToMenu(): void {
+    if (this.phase === 'playing' || this.phase === 'paused') {
+      this.arsenal.setAmmoLoadout(this.equippedWeaponId, this.player.ammo, this.player.reserve);
+    }
     this.phase = 'menu';
     this.showPlayer = false;
     this.zombies = [];
@@ -358,7 +380,8 @@ export class Game {
   // ────────────────────────────────────────────────────────────── waves
 
   private prepareWave(wave: number): void {
-    this.quota = 8 + (wave - 1) * 3 + Math.floor(wave * wave * 0.12);
+    const regularQuota = 8 + (wave - 1) * 3 + Math.floor(wave * wave * 0.12);
+    this.quota = regularQuota + (wave % 5 === 0 ? 1 : 0);
     this.spawned = 0;
     this.maxAlive = Math.min(30, 6 + wave * 2);
     this.spawnInterval = Math.max(0.3, 1.12 - (wave - 1) * 0.055);
@@ -369,10 +392,11 @@ export class Game {
     this.wavePhase = 'spawning';
     this.spawnTimer = 0.4;
     this.audio.waveHorn();
+    const bossWave = this.wave % 5 === 0;
     this.ui.showBanner(
-      `SECTOR 07 // THREAT LEVEL ${'■'.repeat(Math.min(5, Math.ceil(this.wave / 2)))}`,
-      `WAVE ${String(this.wave).padStart(2, '0')}`,
-      THREATS[Math.min(THREATS.length - 1, Math.floor((this.wave - 1) / 2))],
+      bossWave ? 'SECTOR 07 // PRIORITY TARGET' : `SECTOR 07 // THREAT LEVEL ${'■'.repeat(Math.min(5, Math.ceil(this.wave / 2)))}`,
+      bossWave ? 'BOSS WAVE' : `WAVE ${String(this.wave).padStart(2, '0')}`,
+      bossWave ? 'ALPHA CLASS INFECTED DETECTED' : THREATS[Math.min(THREATS.length - 1, Math.floor((this.wave - 1) / 2))],
     );
   }
 
@@ -403,10 +427,7 @@ export class Game {
         if (this.waveTimer <= 0) {
           this.wave++;
           this.prepareWave(this.wave);
-          this.wavePhase = 'spawning';
-          this.spawnTimer = 0.6;
-          this.ui.showBanner('SECTOR 07', `WAVE ${String(this.wave).padStart(2, '0')}`, THREATS[Math.min(THREATS.length - 1, Math.floor((this.wave - 1) / 2))]);
-          this.audio.waveHorn();
+          this.beginSpawning();
         }
         break;
       }
@@ -437,14 +458,15 @@ export class Game {
 
   private spawnZombie(): void {
     const w = this.wave;
-    let type: EnemyType = 'walker';
-    if (w >= 5 && Math.random() < Math.min(0.3, 0.13 + (w - 5) * 0.022)) {
+    const isBoss = w % 5 === 0 && this.spawned === this.quota - 1;
+    let type: EnemyType = isBoss ? 'boss' : 'walker';
+    if (!isBoss && w >= 5 && Math.random() < Math.min(0.3, 0.13 + (w - 5) * 0.022)) {
       type = 'brute';
-    } else if (w >= 3 && Math.random() < Math.min(0.52, 0.24 + (w - 3) * 0.035)) {
+    } else if (!isBoss && w >= 3 && Math.random() < Math.min(0.52, 0.24 + (w - 3) * 0.035)) {
       type = 'runner';
     }
-    const hpScale = 1 + (w - 1) * 0.085;
-    const speedScale = 1 + Math.min(0.5, (w - 1) * 0.022);
+    const hpScale = type === 'boss' ? 1 + Math.max(0, w - 5) * 0.13 : 1 + (w - 1) * 0.085;
+    const speedScale = type === 'boss' ? 1 + Math.max(0, w - 5) * 0.012 : 1 + Math.min(0.5, (w - 1) * 0.022);
     const view = this.viewRect();
     const minDist = Math.max(560, Math.hypot(view.w, view.h) * 0.52);
     let spawn = this.world.findSpawn(this.player.x, this.player.y, minDist, 70, view, 80);
@@ -453,6 +475,11 @@ export class Game {
     const z = new Zombie(type, spawn.x, spawn.y, hpScale, speedScale);
     z.angle = Math.atan2(this.player.y - spawn.y, this.player.x - spawn.x);
     this.zombies.push(z);
+    if (isBoss) {
+      this.ui.showToast('ALPHA TITAN // PRIORITY TARGET', 2600);
+      this.addFloat(spawn.x, spawn.y - 48, 'ALPHA TITAN', '#ff594f', 18, 1.8);
+      this.camera.addTrauma(0.2);
+    }
   }
 
   private aliveCount(): number {
@@ -504,6 +531,7 @@ export class Game {
       p.reloadTimer += dt;
       if (p.reloadTimer >= p.reloadDuration) {
         p.finishReload();
+        this.arsenal.setAmmoLoadout(this.equippedWeaponId, p.ammo, p.reserve);
         this.audio.reloadEnd();
       }
     }
@@ -522,6 +550,7 @@ export class Game {
     if (this.input.wasPressed('Space')) this.dodge();
     if (this.input.wasPressed('KeyR')) this.reload();
     if (this.input.wasPressed('KeyQ')) this.cycleWeapon();
+    if (this.input.wasPressed('KeyM')) this.ui.toggleMap();
     if (this.input.wasPressed('KeyP')) this.pause();
 
     let moveX = 0;
@@ -685,31 +714,64 @@ export class Game {
 
   applySelectedWeapon(refill = true): void {
     const p = this.player;
-    const stats = this.arsenal.stats(this.arsenal.data.selected);
+    const id = this.arsenal.data.selected;
+    const stats = this.arsenal.stats(id);
+    const loadout = this.arsenal.ammoLoadout(id);
+    p.weaponId = id;
     p.magSize = stats.magazine;
     p.reloadDuration = stats.reload;
     if (refill) {
       p.reloading = false;
       p.reloadTimer = 0;
       p.ammo = stats.magazine;
-      p.reserve = stats.magazine * 4;
+      p.reserve = loadout.reserve;
+      this.arsenal.setAmmoLoadout(id, p.ammo, p.reserve);
     } else {
       p.ammo = Math.min(p.ammo, stats.magazine);
     }
+    this.equippedWeaponId = id;
   }
 
-  selectWeapon(id: WeaponId, refill = true): void {
-    const changed = this.arsenal.data.selected !== id;
+  selectWeapon(id: WeaponId): void {
+    const changed = this.equippedWeaponId !== id;
+    if (changed && (this.phase === 'playing' || this.phase === 'paused')) {
+      this.arsenal.setAmmoLoadout(this.equippedWeaponId, this.player.ammo, this.player.reserve);
+    }
     if (!this.arsenal.select(id)) return;
-    this.applySelectedWeapon(refill);
+    if (changed) {
+      const p = this.player;
+      const stats = this.arsenal.stats(id);
+      const loadout = this.arsenal.ammoLoadout(id);
+      p.weaponId = id;
+      p.magSize = stats.magazine;
+      p.reloadDuration = stats.reload;
+      p.ammo = Math.min(loadout.loaded, stats.magazine);
+      p.reserve = loadout.reserve;
+      p.reloading = false;
+      p.reloadTimer = 0;
+      this.equippedWeaponId = id;
+    } else {
+      this.applySelectedWeapon(false);
+    }
     this.updateHud();
     if (changed) this.ui.showToast(`${this.arsenal.selectedWeapon.name.toUpperCase()} EQUIPPED`);
   }
 
   weaponUpgraded(id: WeaponId): void {
-    if (this.arsenal.data.selected !== id) return;
+    if (this.equippedWeaponId !== id) return;
     this.applySelectedWeapon(false);
     this.updateHud();
+  }
+
+  buyAmmo(id: WeaponId): void {
+    if (!this.arsenal.buyAmmo(id)) {
+      this.ui.showToast(this.arsenal.ammoLoadout(id).reserve >= 240 ? 'RESERVE AMMO FULL' : 'INSUFFICIENT COINS');
+      return;
+    }
+    if (this.equippedWeaponId === id) this.player.reserve = this.arsenal.ammoLoadout(id).reserve;
+    this.updateHud();
+    this.ui.refreshArsenal();
+    this.ui.showToast(`${this.arsenal.weapon(id).name.toUpperCase()} AMMO RESTOCKED`);
   }
 
   cycleWeapon(): void {
@@ -838,14 +900,14 @@ export class Game {
     this.comboTimer = 3.4;
     this.multiplier = Math.min(5, 1 + Math.floor(this.combo / 3) * 0.5);
     const points = Math.round(z.scoreValue * this.multiplier);
-    const coinReward = z.type === 'brute' ? 25 : z.type === 'runner' ? 14 : 10;
+    const coinReward = z.type === 'boss' ? 250 : z.type === 'brute' ? 25 : z.type === 'runner' ? 14 : 10;
     this.score += points;
     this.arsenal.earn(coinReward);
     this.hitmarker = 0.3;
     this.hitmarkerKill = true;
     this.camera.addTrauma(0.17);
     this.audio.kill();
-    this.world.addBlood(z.x, z.y, Math.cos(z.angle), Math.sin(z.angle), z.type === 'brute' ? 1.4 : 1);
+    this.world.addBlood(z.x, z.y, Math.cos(z.angle), Math.sin(z.angle), z.type === 'boss' ? 2.2 : z.type === 'brute' ? 1.4 : 1);
     this.addFloat(z.x, z.y - 30, `+${points}`, '#ffcf7a', 14, 1.05);
     this.addFloat(z.x, z.y - 48, `+${coinReward} COINS`, '#ffb03a', 10, 0.9);
     if (this.combo > 1 && this.combo % 5 === 0) {
@@ -856,7 +918,10 @@ export class Game {
     // loot
     const dropX = z.x + (Math.random() - 0.5) * 20;
     const dropY = z.y + (Math.random() - 0.5) * 20;
-    if (z.type === 'brute') {
+    if (z.type === 'boss') {
+      this.spawnPickup('ammo', dropX, dropY);
+      this.spawnPickup('medkit', dropX + 36, dropY);
+    } else if (z.type === 'brute') {
       this.spawnPickup('ammo', dropX, dropY);
       if (Math.random() < 0.35) this.spawnPickup('medkit', dropX + 34, dropY);
     } else {
@@ -875,7 +940,7 @@ export class Game {
       if (z.dying) {
         z.deathTimer -= dt;
         if (z.deathTimer <= 0) {
-          this.world.addCorpse(z.x, z.y, z.angle, z.type === 'brute', Math.cos(z.angle), Math.sin(z.angle));
+          this.world.addCorpse(z.x, z.y, z.angle, z.type === 'brute' || z.type === 'boss', Math.cos(z.angle), Math.sin(z.angle));
           this.zombies.splice(i, 1);
         }
         continue;
@@ -1009,6 +1074,7 @@ export class Game {
     const p = this.player;
     if (pickup.type === 'ammo') {
       p.reserve = Math.min(240, p.reserve + 18);
+      this.arsenal.setAmmoLoadout(this.equippedWeaponId, p.ammo, p.reserve);
       this.addFloat(pickup.x, pickup.y - 20, '+18 AMMO', '#ffb03a', 13, 1);
       this.ui.showToast('AMMUNITION +18', 1100);
       this.audio.pickup();
@@ -1159,6 +1225,7 @@ export class Game {
   }
 
   private finishRun(): void {
+    this.arsenal.setAmmoLoadout(this.equippedWeaponId, this.player.ammo, this.player.reserve);
     this.phase = 'gameover';
     this.showPlayer = false;
     const prev = loadStats();
@@ -1227,6 +1294,7 @@ export class Game {
       phase: this.wavePhase,
       coins: this.arsenal.data.coins,
       weaponName: this.arsenal.selectedWeapon.name,
+      dayPhase: this.dayPhase,
     };
     this.ui.updateHud(hud);
   }

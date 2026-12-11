@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#050708" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -62,6 +62,9 @@
           <button class="hud-icon" id="btn-pause" type="button" aria-label="Pause game">
             <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
           </button>
+          <button class="hud-icon" id="btn-map" type="button" aria-label="Toggle tactical map" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15m6-12v15"/></svg>
+          </button>
           <button class="hud-icon hud-icon--sound" id="btn-sound-hud" type="button" aria-label="Toggle sound">
             <svg class="js-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>
             <svg class="js-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="m16 9 5 6M21 9l-5 6" /></svg>
@@ -86,11 +89,17 @@
         </div>
 
         <div class="hud-wallet" aria-label="Coin balance"><span>¢</span><b data-coins>0</b></div>
+        <div class="hud-cycle" id="hud-cycle"><i></i><b id="hud-day-phase">NIGHT</b><span>FIELD LIGHT</span></div>
+        <section class="hud-map" id="hud-map" aria-label="Tactical minimap" aria-hidden="true">
+          <header><span>SECTOR 07 / OVERVIEW</span><b>LIVE</b></header>
+          <canvas id="map-canvas" width="220" height="154" aria-label="Map showing player position and infected"></canvas>
+          <footer><span><i class="map-legend__player"></i>OPERATIVE</span><span><i class="map-legend__infected"></i>INFECTED</span></footer>
+        </section>
 
         <div class="hud-ammo" id="hud-ammo-panel">
           <div class="hud-ammo__head">
             <span class="hud-eyebrow">PRIMARY · <b id="hud-weapon-name">PISTOL</b></span>
-            <span class="hud-ammo__cal">5.56</span>
+            <span class="hud-ammo__cal" id="hud-ammo-caliber">9MM</span>
           </div>
           <div class="hud-ammo__numbers">
             <b id="hud-ammo">12</b><span class="hud-ammo__slash">/</span><em id="hud-reserve">60</em>

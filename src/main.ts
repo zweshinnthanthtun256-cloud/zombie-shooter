@@ -7,6 +7,18 @@ import { Game } from './game/game';
 import { Arsenal } from './game/arsenal';
 import { UI } from './ui/ui';
 
+const syncVisualViewport = (): void => {
+  const viewport = window.visualViewport;
+  const width = Math.round(viewport?.width || document.documentElement.clientWidth || window.innerWidth);
+  const height = Math.round(viewport?.height || document.documentElement.clientHeight || window.innerHeight);
+  document.documentElement.style.setProperty('--app-width', `${width}px`);
+  document.documentElement.style.setProperty('--app-height', `${height}px`);
+};
+syncVisualViewport();
+window.addEventListener('resize', syncVisualViewport, { passive: true });
+window.addEventListener('orientationchange', syncVisualViewport, { passive: true });
+window.visualViewport?.addEventListener('resize', syncVisualViewport, { passive: true });
+window.visualViewport?.addEventListener('scroll', syncVisualViewport, { passive: true });
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas');
 const touchRoot = document.querySelector<HTMLElement>('#touch');
@@ -22,8 +34,8 @@ const ui = new UI(settings, audio, arsenal);
 const input = new Input(canvas);
 
 // Start the mouse marker slightly above the operative so the first aim is natural.
-input.mouse.x = window.innerWidth / 2;
-input.mouse.y = window.innerHeight * 0.34;
+input.mouse.x = (canvas.clientWidth || window.innerWidth) / 2;
+input.mouse.y = (canvas.clientHeight || window.innerHeight) * 0.34;
 
 let game: Game | null = null;
 const touch = new TouchControls(touchRoot, {
@@ -41,8 +53,9 @@ ui.actions = {
   resume: () => activeGame.resume(),
   restart: () => activeGame.startRun(),
   menu: () => activeGame.goToMenu(),
-  selectWeapon: (id, refill) => activeGame.selectWeapon(id, refill),
+  selectWeapon: (id) => activeGame.selectWeapon(id),
   weaponUpgraded: (id) => activeGame.weaponUpgraded(id),
+  buyAmmo: (id) => activeGame.buyAmmo(id),
 };
 
 // Seed the menu with persisted records and make sure body classes are in sync.

@@ -13,6 +13,7 @@ export const ZOMBIE_CONFIG: Record<EnemyType, ZombieConfig> = {
   walker: { hp: 70, speed: 54, radius: 15, damage: 9, score: 100 },
   runner: { hp: 42, speed: 116, radius: 13, damage: 7, score: 150 },
   brute: { hp: 225, speed: 41, radius: 24, damage: 20, score: 350 },
+  boss: { hp: 1250, speed: 38, radius: 32, damage: 30, score: 2500 },
 };
 
 const SHIRTS = ['#4c513c', '#453f35', '#3d463c', '#554b3c', '#3a3f33'];
@@ -86,6 +87,10 @@ export class Zombie {
       this.skin = '#7d7c6a';
       this.shirt = '#37342c';
     }
+    if (type === 'boss') {
+      this.skin = '#777c70';
+      this.shirt = '#292d2b';
+    }
     ambientCounter++;
   }
 
@@ -96,7 +101,7 @@ export class Zombie {
   draw(ctx: CanvasRenderingContext2D, time: number): void {
     const dyingT = this.dying ? clamp(1 - this.deathTimer / 0.7, 0, 1) : 0;
     const alpha = this.dying ? 1 - dyingT : 1;
-    const scale = this.type === 'brute' ? 1.42 : this.type === 'runner' ? 0.9 : 1;
+    const scale = this.type === 'boss' ? 1.85 : this.type === 'brute' ? 1.42 : this.type === 'runner' ? 0.9 : 1;
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -152,10 +157,10 @@ export class Zombie {
     ctx.fill();
 
     // reaching arms (drawn behind torso)
-    const armLen = this.type === 'brute' ? 22 : this.type === 'runner' ? 20 : 17;
+    const armLen = this.type === 'boss' ? 30 : this.type === 'brute' ? 22 : this.type === 'runner' ? 20 : 17;
     const armSwing = this.dying ? 0 : Math.sin(this.walkPhase * 1.0 + 1.2) * 2.2;
     ctx.strokeStyle = this.skin;
-    ctx.lineWidth = this.type === 'brute' ? 5.5 : 4;
+    ctx.lineWidth = this.type === 'boss' ? 8 : this.type === 'brute' ? 5.5 : 4;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(0, 8);
@@ -178,10 +183,10 @@ export class Zombie {
     // torso
     const bodyGrad = ctx.createLinearGradient(-8, -10, 8, 10);
     bodyGrad.addColorStop(0, this.shirt);
-    bodyGrad.addColorStop(1, this.type === 'brute' ? '#241f1a' : '#2e332a');
+    bodyGrad.addColorStop(1, this.type === 'boss' ? '#171b1b' : this.type === 'brute' ? '#241f1a' : '#2e332a');
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
-    ctx.ellipse(0, 0, this.type === 'brute' ? 14 : 11, this.type === 'brute' ? 15 : 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, this.type === 'boss' ? 19 : this.type === 'brute' ? 14 : 11, this.type === 'boss' ? 21 : this.type === 'brute' ? 15 : 12, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // torn shirt edges
@@ -240,6 +245,26 @@ export class Zombie {
       ctx.fill();
     }
 
+    if (this.type === 'boss') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#3a403b';
+      roundRectPath(ctx, -10, -20, 17, 10, 3);
+      ctx.fill();
+      roundRectPath(ctx, -10, 10, 17, 10, 3);
+      ctx.fill();
+      ctx.fillStyle = '#a8322e';
+      ctx.fillRect(-8, -18, 12, 2);
+      ctx.fillRect(-8, 16, 12, 2);
+      ctx.fillStyle = '#171b1b';
+      roundRectPath(ctx, -2, -10, 13, 20, 3);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,83,63,.7)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-2, -10, 13, 20);
+      ctx.restore();
+    }
+
     // neck
     ctx.fillStyle = '#6f745f';
     ctx.beginPath();
@@ -247,8 +272,8 @@ export class Zombie {
     ctx.fill();
 
     // head
-    const headX = this.type === 'brute' ? 12 : 10.5;
-    const headR = this.type === 'brute' ? 8.6 : this.type === 'runner' ? 6.3 : 7.2;
+    const headX = this.type === 'boss' ? 17 : this.type === 'brute' ? 12 : 10.5;
+    const headR = this.type === 'boss' ? 12 : this.type === 'brute' ? 8.6 : this.type === 'runner' ? 6.3 : 7.2;
     const headGrad = ctx.createRadialGradient(headX - 2, -2, 1, headX, 0, headR + 2);
     headGrad.addColorStop(0, this.skin);
     headGrad.addColorStop(0.65, this.type === 'brute' ? '#6d6b5b' : '#7d846d');
@@ -277,10 +302,10 @@ export class Zombie {
     ctx.fill();
 
     // glowing eyes
-    const glow = this.type === 'runner' ? 1 : this.type === 'brute' ? 0.85 : 0.7;
+    const glow = this.type === 'boss' ? 1.25 : this.type === 'runner' ? 1 : this.type === 'brute' ? 0.85 : 0.7;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = this.type === 'runner' ? '#ff2a35' : '#ff5a2a';
+    ctx.fillStyle = this.type === 'boss' || this.type === 'runner' ? '#ff2a35' : '#ff5a2a';
     ctx.globalAlpha = 0.85 * glow;
     ctx.beginPath();
     ctx.arc(headX + 3.2, -3.3, 1.5, 0, Math.PI * 2);
@@ -322,16 +347,22 @@ export class Zombie {
     ctx.restore();
 
     // health bar
-    if (!this.ambient && !this.dying && this.hp < this.maxHp) {
-      const w = this.type === 'brute' ? 38 : 28;
-      const y = this.y - this.radius - 14;
+    if (!this.ambient && !this.dying && (this.hp < this.maxHp || this.type === 'boss')) {
+      const w = this.type === 'boss' ? 76 : this.type === 'brute' ? 38 : 28;
+      const y = this.y - this.radius - (this.type === 'boss' ? 23 : 14);
       ctx.save();
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(this.x - w / 2, y, w, 3);
+      ctx.globalAlpha = 0.95;
+      if (this.type === 'boss') {
+        ctx.textAlign = 'center';
+        ctx.font = '700 8px "Share Tech Mono", monospace';
+        ctx.fillStyle = '#ff655b';
+        ctx.fillText('ALPHA // THREAT', this.x, y - 5);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.72)';
+      ctx.fillRect(this.x - w / 2, y, w, this.type === 'boss' ? 6 : 3);
       const ratio = this.healthRatio;
       ctx.fillStyle = ratio > 0.5 ? '#c1121f' : '#ff3b45';
-      ctx.fillRect(this.x - w / 2, y, w * ratio, 3);
+      ctx.fillRect(this.x - w / 2, y, w * ratio, this.type === 'boss' ? 6 : 3);
       ctx.restore();
     }
   }

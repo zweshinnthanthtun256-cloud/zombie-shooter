@@ -1,4 +1,5 @@
 import { roundRectPath } from '../core/utils';
+import type { WeaponId } from './arsenal';
 
 export class Player {
   x = 0;
@@ -35,6 +36,7 @@ export class Player {
   footstepTimer = 0;
   alive = true;
   trailTimer = 0;
+  weaponId: WeaponId = 'pistol';
 
   constructor(x: number, y: number) {
     this.reset(x, y);
@@ -209,43 +211,83 @@ export class Player {
     ctx.arc(20, 1.2, 2.4, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rifle
+    // Weapon silhouette changes with the equipped platform.
     ctx.save();
     ctx.translate(9, 4.2);
-    const gunGrad = ctx.createLinearGradient(0, -3, 0, 4);
-    gunGrad.addColorStop(0, '#454b4c');
-    gunGrad.addColorStop(0.5, '#23282a');
+    const gunGrad = ctx.createLinearGradient(0, -4, 0, 5);
+    gunGrad.addColorStop(0, '#555d59');
+    gunGrad.addColorStop(0.46, '#28302e');
     gunGrad.addColorStop(1, '#111516');
     ctx.fillStyle = gunGrad;
-    // stock
-    roundRectPath(ctx, -14, 0.2, 9, 4.2, 1);
+    const pistol = this.weaponId === 'pistol';
+    const shotgun = this.weaponId === 'shotgun';
+    const sniper = this.weaponId === 'sniper';
+    const smg = this.weaponId === 'smg';
+    const carbine = this.weaponId === 'carbine';
+    const barrelEnd = pistol ? 17 : shotgun ? 27 : sniper ? 38 : carbine ? 29 : smg ? 21 : 25;
+    if (!pistol) {
+      const stockLength = sniper ? 17 : smg ? 7 : 12;
+      roundRectPath(ctx, -6 - stockLength, 0.2, stockLength + 3, 4.2, 1.4);
+      ctx.fill();
+      if (sniper) {
+        ctx.fillStyle = '#181e1d';
+        roundRectPath(ctx, -21, 0.4, 7, 5.2, 2);
+        ctx.fill();
+      }
+    }
+    const receiverW = pistol ? 11 : shotgun ? 16 : 14;
+    roundRectPath(ctx, -6, -1.8, receiverW, 5.8, 1.4);
     ctx.fill();
-    // receiver
-    roundRectPath(ctx, -6, -1.6, 14, 5.4, 1.2);
+    ctx.fillStyle = '#171d1d';
+    roundRectPath(ctx, 5, 0.1, barrelEnd - 5, shotgun ? 3.5 : 2.7, 1);
     ctx.fill();
-    // barrel
-    roundRectPath(ctx, 7, 0.2, 18, 2.6, 1);
+    ctx.fillStyle = '#343d39';
+    roundRectPath(ctx, 6, 1.15, barrelEnd - 12, 1.8, 0.7);
     ctx.fill();
-    // handguard
-    ctx.fillStyle = '#2f3535';
-    roundRectPath(ctx, 8, 1.4, 8, 2.2, 0.6);
-    ctx.fill();
-    // magazine
-    ctx.fillStyle = '#1b2021';
-    ctx.save();
-    ctx.translate(0.5, 3.4);
-    ctx.rotate(0.12);
-    roundRectPath(ctx, 0, 0, 4.6, 8, 1.2);
-    ctx.fill();
-    ctx.restore();
-    // sight
-    ctx.fillStyle = '#4b5355';
-    ctx.fillRect(1, -3.2, 4.5, 1.6);
-    ctx.fillStyle = '#ffb03a';
-    ctx.fillRect(2.2, -3.6, 1.2, 1.1);
-    // muzzle
+    if (shotgun) {
+      ctx.fillStyle = '#111515';
+      roundRectPath(ctx, 8, -1.2, barrelEnd - 9, 1.5, 0.7);
+      ctx.fill();
+      ctx.fillStyle = '#6f5340';
+      roundRectPath(ctx, -1, 3.4, 5, 9, 2);
+      ctx.fill();
+    } else if (pistol) {
+      ctx.fillStyle = '#171d1d';
+      roundRectPath(ctx, -1, 3, 4.4, 7.5, 1.2);
+      ctx.fill();
+      ctx.fillStyle = '#596154';
+      ctx.fillRect(2, 1, 3, 1);
+    } else {
+      ctx.fillStyle = '#171d1d';
+      ctx.save();
+      ctx.translate(0.5, 3.4);
+      ctx.rotate(0.12);
+      roundRectPath(ctx, 0, 0, sniper ? 4 : 4.8, sniper ? 10 : 8, 1.2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (sniper) {
+      ctx.fillStyle = '#121716';
+      roundRectPath(ctx, 1, -5, 13, 2.2, 1);
+      ctx.fill();
+      ctx.fillStyle = '#7b8b83';
+      ctx.fillRect(5, -5.3, 4, .6);
+    } else if (carbine) {
+      ctx.fillStyle = '#131817';
+      roundRectPath(ctx, -1, -4, 11, 2.3, 1);
+      ctx.fill();
+      ctx.fillStyle = '#78d6c6';
+      ctx.fillRect(3, -4.4, 3, .7);
+      ctx.fillStyle = '#3c4945';
+      ctx.fillRect(7, -2.2, 3, 1.2);
+    } else {
+      ctx.fillStyle = '#4b5355';
+      ctx.fillRect(1, -3.2, 4.5, 1.6);
+      ctx.fillStyle = '#ffb03a';
+      ctx.fillRect(2.2, -3.6, 1.2, 1.1);
+    }
     ctx.fillStyle = '#080b0c';
-    ctx.fillRect(24, 0.6, 2.6, 1.8);
+    ctx.fillRect(barrelEnd, shotgun ? -.4 : .6, 2.8, 2.1);
     ctx.restore();
 
     // Head + helmet
