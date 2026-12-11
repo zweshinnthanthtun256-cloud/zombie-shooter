@@ -1,3 +1,4 @@
+
 {
   "name": "dead-zone-survival",
   "private": true,
@@ -6,7 +7,7 @@
   "description": "DEAD ZONE: SURVIVAL — a polished top-down zombie survival shooter",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "node ./node_modules/typescript/bin/tsc --noEmit && vite build",
+    "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build",
     "preview": "vite preview --host 0.0.0.0"
   },
   "devDependencies": {
