@@ -1,6 +1,7 @@
 export interface TouchCallbacks {
   onReload: () => void;
   onDodge: () => void;
+  onSwitchWeapon: () => void;
 }
 
 /** Multi-touch controls: left stick, right drag-to-aim, fire / reload / dodge. */
@@ -19,6 +20,7 @@ export class TouchControls {
   private readonly fireBtn: HTMLElement;
   private readonly reloadBtn: HTMLElement;
   private readonly dodgeBtn: HTMLElement;
+  private readonly switchBtn: HTMLElement;
   private readonly callbacks: TouchCallbacks;
 
   private movePointer: number | null = null;
@@ -37,6 +39,7 @@ export class TouchControls {
     this.fireBtn = root.querySelector('#btn-touch-fire') as HTMLElement;
     this.reloadBtn = root.querySelector('#btn-touch-reload') as HTMLElement;
     this.dodgeBtn = root.querySelector('#btn-touch-dodge') as HTMLElement;
+    this.switchBtn = root.querySelector('#btn-touch-switch') as HTMLElement;
 
     this.bindJoystick();
     this.bindAimZone();
@@ -205,6 +208,7 @@ export class TouchControls {
 
     tap(this.reloadBtn, () => this.callbacks.onReload());
     tap(this.dodgeBtn, () => this.callbacks.onDodge());
+    tap(this.switchBtn, () => this.callbacks.onSwitchWeapon());
   }
 
   reset(): void {

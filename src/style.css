@@ -2559,3 +2559,203 @@ body.is-touch .menu-controls { display: none; }
     animation: none !important;
   }
 }
+
+/* ────────────────────────── arsenal + mobile redesign ────────────────────────── */
+body:not(.state-playing) { touch-action: pan-y; }
+.screen--menu, .screen--shop, .modal, .overlay-panel { touch-action: pan-y; }
+.hud-wallet {
+  position: absolute;
+  top: 76px;
+  right: clamp(18px, 2.6vw, 42px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 92px;
+  padding: 7px 11px;
+  color: var(--amber);
+  background: rgba(8, 12, 13, .86);
+  border: 1px solid rgba(255, 176, 58, .24);
+  font-family: var(--mono);
+  font-size: 13px;
+  pointer-events: none;
+}
+.hud-wallet span, .shop-wallet span { color: #ffe4a3; font-size: 17px; }
+.hud-wallet b, .shop-wallet b { font-weight: 400; }
+
+#hud-weapon-name { color: var(--text); font-weight: 600; }
+
+.screen--shop {
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden auto;
+  padding: max(20px, var(--safe-t)) max(24px, var(--safe-r)) max(16px, var(--safe-b)) max(24px, var(--safe-l));
+  background:
+    radial-gradient(ellipse at 75% 8%, rgba(132, 28, 22, .18), transparent 42%),
+    linear-gradient(135deg, rgba(7, 10, 11, .99), rgba(13, 17, 18, .99) 54%, rgba(6, 8, 9, .99));
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 176, 58, .35) transparent;
+}
+.shop-topbar { display:flex; flex:none; align-items:center; justify-content:space-between; gap:16px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+.shop-heading { margin-top:3px; color:#f4f1ea; font: clamp(28px, 4vw, 48px)/.98 var(--display); letter-spacing:.05em; }
+.shop-topbar__right { display:flex; align-items:center; gap:12px; }
+.shop-wallet { display:flex; align-items:center; gap:7px; color:var(--amber); font:18px var(--mono); }
+.shop-wallet small { align-self:flex-end; padding-bottom:2px; color:var(--muted); font:8px var(--mono); letter-spacing:.15em; }
+.shop-close { display:grid; place-items:center; width:44px; height:44px; color:var(--text); border:1px solid var(--line-hi); background:rgba(255,255,255,.04); font:30px/1 var(--ui); transition:background .16s,border-color .16s; }
+.shop-close:hover { background:rgba(193,18,31,.24); border-color:var(--blood); }
+.shop-layout { display:grid; grid-template-columns:minmax(265px, .75fr) minmax(0, 1.5fr); gap:18px; width:min(1220px,100%); min-height:0; flex:1; margin:0 auto; }
+.shop-list { display:flex; flex-direction:column; gap:8px; overflow:auto; min-width:0; padding:2px 3px 4px 0; scrollbar-width:thin; }
+.shop-card { display:grid; grid-template-columns:98px minmax(0,1fr) auto; align-items:center; gap:10px; min-height:86px; padding:9px 12px; color:var(--text); text-align:left; border:1px solid rgba(255,255,255,.08); background:linear-gradient(110deg,rgba(20,25,25,.92),rgba(9,12,13,.92)); transition:border-color .16s,background .16s,transform .16s; }
+.shop-card:hover,.shop-card.is-selected { border-color:rgba(255,176,58,.48); background:linear-gradient(110deg,rgba(63,35,20,.62),rgba(13,16,16,.96)); }
+.shop-card.is-selected { box-shadow:inset 3px 0 var(--amber); }
+.shop-card__art { display:grid; place-items:center; min-width:0; height:60px; background:radial-gradient(ellipse,rgba(255,255,255,.07),transparent 72%); }
+.weapon-art { display:block; width:100%; height:auto; max-height:80px; overflow:visible; }
+.shop-card__copy { display:flex; min-width:0; flex-direction:column; gap:3px; }
+.shop-card__copy small { overflow:hidden; color:var(--muted); font:8px var(--mono); letter-spacing:.09em; text-overflow:ellipsis; white-space:nowrap; }
+.shop-card__copy b { color:#f3f0e9; font:20px/1.05 var(--display); letter-spacing:.03em; }
+.shop-card__state { align-self:center; color:var(--amber); font:9px var(--mono); letter-spacing:.06em; white-space:nowrap; }
+.shop-card__state.is-owned { color:#aab78a; }
+.shop-detail { min-width:0; overflow:auto; padding:16px; border:1px solid var(--line); background:linear-gradient(145deg,rgba(18,23,23,.95),rgba(8,11,12,.95)); scrollbar-width:thin; }
+.weapon-detail__hero { display:grid; grid-template-columns:minmax(150px,.8fr) minmax(0,1fr); align-items:center; gap:20px; padding:4px 0 15px; border-bottom:1px solid var(--line); }
+.weapon-detail__art { display:grid; place-items:center; min-height:116px; padding:12px; border:1px solid color-mix(in srgb,var(--weapon-accent),transparent 72%); background:radial-gradient(ellipse,color-mix(in srgb,var(--weapon-accent),transparent 90%),transparent 72%); }
+.weapon-detail__title { min-width:0; }
+.weapon-detail__title h3 { margin:4px 0 5px; font:clamp(28px,4vw,44px)/1 var(--display); }
+.weapon-detail__title > span:last-child { color:var(--muted); font:9px var(--mono); letter-spacing:.12em; }
+.weapon-stat-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; padding:14px 0; }
+.weapon-stat-grid > div { display:flex; flex-direction:column; gap:5px; min-width:0; padding:9px 7px; border:1px solid rgba(255,255,255,.06); background:rgba(255,255,255,.025); }
+.weapon-stat-grid small { color:var(--muted); font:8px var(--mono); letter-spacing:.07em; }
+.weapon-stat-grid b { overflow-wrap:anywhere; color:#f3f0e9; font:13px var(--mono); }
+.weapon-detail__action { padding-bottom:16px; }
+.arsenal-action { width:100%; min-height:48px; padding:10px 16px; color:#fff; border:1px solid rgba(255,176,58,.5); background:linear-gradient(90deg,#9d261d,#d14a20); font:18px var(--display); letter-spacing:.1em; box-shadow:0 6px 20px rgba(0,0,0,.26); transition:filter .15s,transform .15s; }
+.arsenal-action:hover:not(:disabled) { filter:brightness(1.18); transform:translateY(-1px); }
+.arsenal-action:disabled { color:var(--muted); border-color:var(--line); background:rgba(255,255,255,.05); box-shadow:none; }
+.arsenal-action.is-equipped { color:#b6c592; }
+.upgrade-heading { display:flex; align-items:end; justify-content:space-between; gap:10px; margin-bottom:9px; }
+.upgrade-heading h4 { margin-top:3px; font:23px var(--display); letter-spacing:.06em; }
+.upgrade-heading > small { color:var(--muted); font:8px var(--mono); letter-spacing:.1em; }
+.upgrade-list { display:flex; flex-direction:column; gap:7px; }
+.upgrade-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:66px; padding:9px 10px; border:1px solid rgba(255,255,255,.07); background:rgba(255,255,255,.025); }
+.upgrade-row__copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.upgrade-row__copy > div { display:flex; align-items:center; gap:10px; }
+.upgrade-row__copy > div b { color:#f2eee5; font:18px var(--display); }
+.upgrade-row__copy > div span { color:var(--amber); font:9px var(--mono); }
+.upgrade-row__copy > div i { color:var(--muted); font-style:normal; }
+.upgrade-row__copy small { color:var(--muted); font-size:11px; }
+.upgrade-row__copy em { color:#b9c394; font:9px var(--mono); font-style:normal; }
+.upgrade-btn { flex:none; min-width:84px; min-height:44px; padding:5px 8px; color:#ffe7c0; border:1px solid rgba(193,18,31,.45); background:rgba(126,20,20,.28); font:10px var(--mono); letter-spacing:.05em; line-height:1.5; }
+.upgrade-btn b { color:var(--amber); font-weight:400; }
+.upgrade-btn:disabled { color:var(--muted-2); border-color:rgba(255,255,255,.07); background:rgba(255,255,255,.025); }
+.shop-footer { display:flex; flex:none; justify-content:space-between; gap:12px; width:min(1220px,100%); margin:0 auto; padding-top:10px; color:var(--muted-2); border-top:1px solid var(--line); font:8px var(--mono); letter-spacing:.12em; }
+
+.pause-readout { grid-template-columns:repeat(4,1fr); }
+.touch-btn--switch { right:calc(94px + var(--safe-r)); bottom:calc(154px + var(--safe-b)); width:50px; height:50px; border:1px solid rgba(147,165,108,.38); border-radius:50%; color:#c8d3ad; background:radial-gradient(circle,rgba(52,63,42,.9),rgba(11,15,12,.92)); font:9px var(--mono); letter-spacing:.08em; }
+
+@media (max-width: 760px) {
+  .screen--menu { overflow-y:auto; padding:calc(12px + var(--safe-t)) calc(16px + var(--safe-r)) calc(12px + var(--safe-b)) calc(16px + var(--safe-l)); background:linear-gradient(180deg,rgba(3,5,6,.68),rgba(3,5,6,.48) 35%,rgba(3,5,6,.92)),radial-gradient(ellipse at 70% 40%,rgba(100,27,19,.24),transparent 58%); }
+  .screen--menu::before { opacity:.48; }
+  .menu-top { min-height:38px; padding-bottom:8px; }
+  .status-line { gap:7px; font-size:7px; letter-spacing:.1em; }
+  .menu-main { display:block; flex:1 0 auto; padding:12px 0 10px; }
+  .menu-left { width:100%; }
+  .logo-block { width:100%; }
+  .logo { margin-top:2px; font-size:clamp(64px,18vw,100px); }
+  .logo-desc { max-width:32em; margin-top:8px; font-size:12px; }
+  .menu-actions { display:flex; flex-direction:column; gap:8px; width:100%; margin-top:14px; }
+  .menu-btn,.menu-btn--play { width:100%; min-height:56px; padding:8px 13px; }
+  .menu-btn--play { min-height:61px; }
+  .menu-btn__label,.menu-btn--play .menu-btn__label { font-size:21px; }
+  .menu-btn__hint { font-size:8px; }
+  .menu-record { margin-top:12px; }
+  .menu-bottom { flex:none; padding-top:8px; }
+  .menu-controls { display:none; }
+  .menu-build { margin-left:auto; }
+  .hud-score { top:calc(54px + var(--safe-t)); left:50%; right:auto; transform:translateX(-50%); }
+  .hud-score__value { font-size:18px; }
+  .hud-score__meta { display:none; }
+  .hud-wallet { top:calc(53px + var(--safe-t)); right:calc(8px + var(--safe-r)); min-width:68px; padding:5px 7px; gap:4px; font-size:11px; }
+  .hud-vitals { top:calc(91px + var(--safe-t)); left:calc(8px + var(--safe-l)); bottom:auto; width:min(178px,46vw); }
+  .hud-tools { top:calc(8px + var(--safe-t)); right:calc(8px + var(--safe-r)); }
+  .hud-icon { width:38px; height:38px; }
+  .hud-ammo { right:calc(8px + var(--safe-r)); bottom:calc(205px + var(--safe-b)); width:min(158px,45vw); }
+  .touch-btn--switch { right:calc(94px + var(--safe-r)); bottom:calc(154px + var(--safe-b)); }
+  .touch-btn--reload { right:calc(25px + var(--safe-r)); bottom:calc(136px + var(--safe-b)); }
+  .touch-btn--fire { right:calc(18px + var(--safe-r)); bottom:calc(22px + var(--safe-b)); }
+  .touch-btn--dodge { left:calc(150px + var(--safe-l)); bottom:calc(30px + var(--safe-b)); }
+}
+
+@media (max-width: 520px) {
+  .screen--shop { gap:10px; padding:calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l)); }
+  .shop-heading { font-size:clamp(24px,7vw,34px); }
+  .shop-topbar { padding-bottom:10px; }
+  .shop-close { width:42px; height:42px; }
+  .shop-layout { display:flex; flex-direction:column; gap:10px; flex:none; }
+  .shop-list { display:flex; flex-direction:column; gap:6px; overflow:visible; padding:0; }
+  .shop-card { grid-template-columns:76px minmax(0,1fr) auto; min-height:66px; gap:8px; padding:6px 8px; }
+  .shop-card__art { height:50px; }
+  .shop-card__copy b { font-size:18px; }
+  .shop-card__copy small { font-size:7px; }
+  .shop-card__state { font-size:8px; }
+  .shop-detail { overflow:visible; padding:11px; }
+  .weapon-detail__hero { grid-template-columns:minmax(105px,.8fr) minmax(0,1fr); gap:10px; }
+  .weapon-detail__art { min-height:88px; padding:5px; }
+  .weapon-detail__title h3 { font-size:30px; }
+  .weapon-detail__title > span:last-child { font-size:8px; }
+  .weapon-stat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; padding:10px 0; }
+  .weapon-stat-grid > div { padding:7px 6px; }
+  .weapon-stat-grid b { font-size:11px; }
+  .weapon-stat-grid small { font-size:7px; }
+  .upgrade-row { min-height:62px; gap:6px; padding:7px; }
+  .upgrade-row__copy > div b { font-size:16px; }
+  .upgrade-row__copy small { font-size:10px; }
+  .upgrade-row__copy em { font-size:8px; }
+  .upgrade-btn { min-width:75px; min-height:44px; font-size:9px; }
+  .shop-footer { font-size:7px; }
+  .shop-footer span:last-child { display:none; }
+  .pause-readout { grid-template-columns:repeat(2,1fr); }
+}
+
+@media (max-width: 380px) {
+  .screen--menu { padding-left:calc(12px + var(--safe-l)); padding-right:calc(12px + var(--safe-r)); }
+  .logo { font-size:clamp(58px,19vw,72px); }
+  .logo-desc { font-size:11px; }
+  .menu-btn__hint { font-size:7px; }
+  .shop-card { grid-template-columns:64px minmax(0,1fr) auto; }
+  .shop-card__copy b { font-size:17px; }
+  .shop-card__state { font-size:7px; }
+  .weapon-detail__hero { grid-template-columns:95px minmax(0,1fr); gap:8px; }
+  .weapon-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .hud-wave { width:140px; }
+  .hud-score { left:50%; }
+  .hud-vitals { width:148px; }
+  .hud-ammo { width:142px; }
+  .touch-btn--switch { right:calc(90px + var(--safe-r)); width:46px; height:46px; }
+  .touch-btn--dodge { left:calc(144px + var(--safe-l)); width:52px; height:52px; }
+}
+
+@media (max-width: 760px) and (orientation: landscape) {
+  .screen--shop { padding-top:calc(8px + var(--safe-t)); }
+  .shop-layout { grid-template-columns:minmax(220px,.8fr) minmax(0,1.5fr); display:grid; flex:1; overflow:hidden; }
+  .shop-list { overflow:auto; }
+  .shop-detail { overflow:auto; }
+  .shop-card { grid-template-columns:66px minmax(0,1fr) auto; min-height:58px; }
+  .shop-card__art { height:40px; }
+  .shop-card__copy b { font-size:16px; }
+  .weapon-detail__hero { min-height:90px; }
+  .weapon-detail__art { min-height:80px; }
+  .weapon-stat-grid { padding:8px 0; }
+  .upgrade-row { min-height:54px; }
+  .shop-footer { padding-top:5px; }
+  .hud-vitals { top:calc(58px + var(--safe-t)); width:160px; }
+  .hud-ammo { right:calc(124px + var(--safe-r)); bottom:calc(14px + var(--safe-b)); width:120px; }
+  .touch-btn--fire { width:82px; height:82px; right:calc(16px + var(--safe-r)); bottom:calc(14px + var(--safe-b)); }
+  .touch-btn--reload { right:calc(110px + var(--safe-r)); bottom:calc(24px + var(--safe-b)); width:48px; height:48px; }
+  .touch-btn--switch { right:calc(70px + var(--safe-r)); bottom:calc(105px + var(--safe-b)); width:44px; height:44px; }
+}
+
+@media (max-width: 360px) and (orientation: portrait) {
+  .hud-score { top:calc(57px + var(--safe-t)); }
+  .hud-wallet { top:calc(55px + var(--safe-t)); }
+  .hud-vitals { top:calc(89px + var(--safe-t)); }
+  .hud-ammo { bottom:calc(205px + var(--safe-b)); }
+}

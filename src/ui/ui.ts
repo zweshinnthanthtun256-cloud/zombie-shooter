@@ -2,6 +2,7 @@ import type { AudioManager } from '../core/audio';
 import { Settings, loadStats, type MetaStats } from '../core/settings';
 import { formatScore, formatTime } from '../core/utils';
 import type { HudState, RunStats } from '../game/types';
+import { Arsenal, UPGRADE_INFO, WEAPONS, type UpgradeCategory, type WeaponDefinition, type WeaponId } from '../game/arsenal';
 
 export interface UIActions {
   play: () => void;
@@ -9,6 +10,8 @@ export interface UIActions {
   resume: () => void;
   restart: () => void;
   menu: () => void;
+  selectWeapon: (id: WeaponId, refill?: boolean) => void;
+  weaponUpgraded: (id: WeaponId) => void;
 }
 
 const noop = (): void => undefined;
@@ -20,14 +23,18 @@ export class UI {
     resume: noop,
     restart: noop,
     menu: noop,
+    selectWeapon: () => undefined,
+    weaponUpgraded: () => undefined,
   };
 
   readonly settings: Settings;
   private readonly audio: AudioManager;
+  private readonly arsenal: Arsenal;
   private readonly hud: HTMLElement;
   private readonly menuScreen: HTMLElement;
   private readonly pauseScreen: HTMLElement;
   private readonly gameoverScreen: HTMLElement;
+  private readonly shopScreen: HTMLElement;
   private readonly settingsModal: HTMLElement;
   private readonly howtoModal: HTMLElement;
   private readonly touch: HTMLElement;
@@ -44,6 +51,8 @@ export class UI {
   private bannerTimer = 0;
   private toastTimer = 0;
   private damageTimer = 0;
+  private shopSelection: WeaponId = 'pistol';
+  private shopReturn: 'menu' | 'paused' = 'menu';
 
   // cached HUD values
   private c = {
@@ -57,6 +66,8 @@ export class UI {
     kills: -1,
     score: -1,
     multiplier: -1,
+    coins: -1,
+    weaponName: '',
     hostiles: -1,
     waveProgress: -1,
     countdown: '',
@@ -64,14 +75,16 @@ export class UI {
     magSize: -1,
   };
 
-  constructor(settings: Settings, audio: AudioManager) {
+  constructor(settings: Settings, audio: AudioManager, arsenal: Arsenal) {
     this.settings = settings;
     this.audio = audio;
+    this.arsenal = arsenal;
 
     this.hud = this.q('#hud');
     this.menuScreen = this.q('#screen-menu');
     this.pauseScreen = this.q('#screen-pause');
     this.gameoverScreen = this.q('#screen-gameover');
+    this.shopScreen = this.q('#screen-shop');
     this.settingsModal = this.q('#modal-settings');
     this.howtoModal = this.q('#modal-howto');
     this.touch = this.q('#touch');
@@ -146,6 +159,9 @@ export class UI {
     this.q('#btn-play').addEventListener('click', () => this.actions.play());
     this.q('#btn-howto').addEventListener('click', () => this.openHowTo());
     this.q('#btn-settings').addEventListener('click', () => this.openSettings());
+    this.q('#btn-shop').addEventListener('click', () => this.openShop());
+    this.q('#btn-pause-shop').addEventListener('click', () => this.openShop());
+    this.q('#btn-shop-close').addEventListener('click', () => this.closeShop());
     this.q('#btn-pause').addEventListener('click', () => this.actions.pause());
     this.q('#btn-resume').addEventListener('click', () => this.actions.resume());
     this.q('#btn-pause-restart').addEventListener('click', () => this.actions.restart());
@@ -153,6 +169,31 @@ export class UI {
     this.q('#btn-pause-settings').addEventListener('click', () => this.openSettings());
     this.q('#btn-retry').addEventListener('click', () => this.actions.restart());
     this.q('#btn-go-menu').addEventListener('click', () => this.actions.menu());
+    this.q('#shop-list').addEventListener('click', (event) => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>('[data-weapon]');
+      if (!target) return;
+      this.shopSelection = target.dataset.weapon as WeaponId;
+      this.renderShop();
+    });
+    this.q('#shop-detail').addEventListener('click', (event) => {
+      const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-shop-action]');
+      if (!target || target.disabled) return;
+      const id = this.shopSelection;
+      const action = target.dataset.shopAction;
+      if (action === 'buy' && this.arsenal.buy(id)) {
+        this.actions.selectWeapon(id);
+        this.showToast(`${this.arsenal.weapon(id).name.toUpperCase()} ACQUIRED`);
+      } else if (action === 'select') {
+        this.actions.selectWeapon(id);
+      } else if (action === 'upgrade') {
+        const category = target.dataset.category as UpgradeCategory;
+        if (this.arsenal.upgrade(id, category)) {
+          this.actions.weaponUpgraded(id);
+          this.showToast(`${UPGRADE_INFO[category].label.toUpperCase()} UPGRADED`);
+        } else this.showToast('INSUFFICIENT COINS');
+      }
+      this.refreshArsenal();
+    });
 
     this.q('#btn-menu-sound').addEventListener('click', () => this.toggleSound());
     this.q('#btn-sound-hud').addEventListener('click', () => this.toggleSound());
@@ -269,6 +310,117 @@ export class UI {
     menuBtn.setAttribute('aria-label', on ? 'Mute sound' : 'Unmute sound');
   }
 
+  // ────────────────────────────────────────────────────────────── weapon arsenal
+
+  openShop(): void {
+    this.shopReturn = this.pauseScreen.classList.contains('is-active') ? 'paused' : 'menu';
+    this.closeSettings();
+    this.closeHowTo();
+    this.hideScreens();
+    this.shopSelection = this.arsenal.data.selected;
+    this.shopScreen.classList.add('is-active');
+    this.shopScreen.setAttribute('aria-hidden', 'false');
+    this.playingState = false;
+    this.setBodyState(this.shopReturn === 'paused' ? 'paused' : 'menu');
+    this.updateTouchActive();
+    this.refreshArsenal();
+    this.q<HTMLButtonElement>('#btn-shop-close').focus({ preventScroll: true });
+  }
+
+  closeShop(restore = true): void {
+    if (!this.shopScreen.classList.contains('is-active')) return;
+    this.shopScreen.classList.remove('is-active');
+    this.shopScreen.setAttribute('aria-hidden', 'true');
+    if (!restore) return;
+    const screen = this.shopReturn === 'paused' ? this.pauseScreen : this.menuScreen;
+    screen.classList.add('is-active');
+    screen.setAttribute('aria-hidden', 'false');
+    if (this.shopReturn === 'paused') this.hud.classList.add('is-visible');
+    this.setBodyState(this.shopReturn);
+    this.updateTouchActive();
+  }
+
+  refreshArsenal(): void {
+    document.querySelectorAll<HTMLElement>('[data-coins]').forEach((el) => {
+      el.textContent = this.arsenal.data.coins.toLocaleString('en-US');
+    });
+    const weaponLabel = document.querySelector<HTMLElement>('#hud-weapon-name');
+    if (weaponLabel) weaponLabel.textContent = this.arsenal.selectedWeapon.name.toUpperCase();
+    if (this.shopScreen.classList.contains('is-active')) this.renderShop();
+  }
+
+  private weaponIllustration(weapon: WeaponDefinition): string {
+    const accent = weapon.accent;
+    const barrel = weapon.id === 'pistol' ? '126' : weapon.id === 'shotgun' ? '176' : weapon.id === 'sniper' ? '190' : '164';
+    const stock = weapon.id === 'pistol' ? '' : '<path d="M37 39H14L5 33v18l10-6h22" fill="#252a28" stroke="#66705d" stroke-width="2"/>';
+    const magazine = weapon.id === 'pistol'
+      ? '<path d="M67 52h15l-2 17H68z" fill="#171b1b" stroke="#596154" stroke-width="2"/>'
+      : weapon.id === 'shotgun'
+        ? '<path d="M86 50h14v22H88z" fill="#171b1b" stroke="#596154" stroke-width="2"/>'
+        : '<path d="M78 49h17l-3 24H81z" fill="#171b1b" stroke="#596154" stroke-width="2"/>';
+    return `<svg class="weapon-art" viewBox="0 0 220 86" role="img" aria-label="${weapon.name} weapon illustration"><path d="M15 67h190" stroke="rgba(255,255,255,.1)"/><path d="M${weapon.id === 'pistol' ? 45 : 28} 35h${barrel}v8H${weapon.id === 'pistol' ? 45 : 28}z" fill="#333a37" stroke="#87907c" stroke-width="2"/><path d="M${barrel} 37h${weapon.id === 'pistol' ? 35 : 25}v4h-${weapon.id === 'pistol' ? 35 : 25}z" fill="#111515"/><path d="M43 32h57v20H43z" rx="3" fill="#282f2c" stroke="#66705d" stroke-width="2"/>${stock}${magazine}<path d="M49 35h26v4H49z" fill="${accent}" opacity=".8"/><path d="M105 34h18v5h-18" fill="#151918"/><circle cx="58" cy="42" r="2" fill="${accent}"/><path d="M120 32h19v4h-19z" fill="#151918" opacity=".8"/></svg>`;
+  }
+
+  private formatWeaponStat(category: UpgradeCategory, value: number): string {
+    if (category === 'damage') return `${Math.round(value)} DMG`;
+    if (category === 'fireRate') return `${(60 / value).toFixed(0)} RPM`;
+    if (category === 'magazine') return `${Math.round(value)} ROUNDS`;
+    if (category === 'reload') return `${value.toFixed(2)} SEC`;
+    return `${(value * 57.3 * 2).toFixed(1)}° SPREAD`;
+  }
+
+  private renderShop(): void {
+    const list = this.q('#shop-list');
+    const detail = this.q('#shop-detail');
+    list.innerHTML = WEAPONS.map((weapon) => {
+      const owned = this.arsenal.isOwned(weapon.id);
+      const selected = this.shopSelection === weapon.id;
+      const state = owned ? (this.arsenal.data.selected === weapon.id ? 'EQUIPPED' : 'OWNED') : `${weapon.price.toLocaleString('en-US')} ¢`;
+      return `<button class="shop-card${selected ? ' is-selected' : ''}" type="button" data-weapon="${weapon.id}" aria-pressed="${selected}">
+        <span class="shop-card__art">${this.weaponIllustration(weapon)}</span><span class="shop-card__copy"><small>${weapon.role}</small><b>${weapon.name}</b></span><span class="shop-card__state${owned ? ' is-owned' : ''}">${state}</span>
+      </button>`;
+    }).join('');
+
+    const weapon = this.arsenal.weapon(this.shopSelection);
+    const owned = this.arsenal.isOwned(weapon.id);
+    const stats = this.arsenal.stats(weapon.id);
+    const action = !owned
+      ? `<button class="arsenal-action" type="button" data-shop-action="buy" ${this.arsenal.data.coins < weapon.price ? 'disabled' : ''}>${this.arsenal.data.coins < weapon.price ? 'NOT ENOUGH COINS' : `BUY · ${weapon.price.toLocaleString('en-US')} ¢`}</button>`
+      : this.arsenal.data.selected === weapon.id
+        ? '<button class="arsenal-action is-equipped" type="button" disabled>✓ CURRENTLY EQUIPPED</button>'
+        : '<button class="arsenal-action" type="button" data-shop-action="select">EQUIP WEAPON</button>';
+    const currentStats = [
+      ['DAMAGE', `${stats.damage}${stats.pellets > 1 ? ` × ${stats.pellets} PELLETS` : ''}`],
+      ['RATE OF FIRE', `${(60 / stats.interval).toFixed(0)} RPM`],
+      ['MAGAZINE', `${stats.magazine} ROUNDS`],
+      ['RELOAD', `${stats.reload.toFixed(2)} SEC`],
+      ['SPREAD', `${(stats.spread * 57.3 * 2).toFixed(1)}°`],
+    ];
+    const upgradeRows = (Object.keys(UPGRADE_INFO) as UpgradeCategory[]).map((category) => {
+      const level = this.arsenal.level(weapon.id, category);
+      const cost = this.arsenal.upgradeCost(weapon.id, category);
+      const next = this.arsenal.stats(weapon.id);
+      let preview = next;
+      if (owned && level < 5) {
+        const saved = this.arsenal.data.upgrades[weapon.id][category];
+        this.arsenal.data.upgrades[weapon.id][category] = saved + 1;
+        preview = this.arsenal.stats(weapon.id);
+        this.arsenal.data.upgrades[weapon.id][category] = saved;
+      }
+      const statKey = category === 'fireRate' ? 'interval' : category === 'magazine' ? 'magazine' : category === 'reload' ? 'reload' : category === 'accuracy' ? 'spread' : 'damage';
+      const before = Number(next[statKey]);
+      const after = Number(preview[statKey]);
+      const previewText = level >= 5 ? 'MAX LEVEL' : `${this.formatWeaponStat(category, before)}  →  ${this.formatWeaponStat(category, after)}`;
+      const disabled = !owned || level >= 5 || this.arsenal.data.coins < cost;
+      return `<article class="upgrade-row"><div class="upgrade-row__copy"><div><b>${UPGRADE_INFO[category].label}</b><span>LV ${level} <i>→</i> ${Math.min(5, level + 1)}</span></div><small>${UPGRADE_INFO[category].detail}</small><em>${previewText}</em></div><button class="upgrade-btn" type="button" data-shop-action="upgrade" data-category="${category}" ${disabled ? 'disabled' : ''}>${level >= 5 ? 'MAXED' : `UPGRADE<br><b>${cost} ¢</b>`}</button></article>`;
+    }).join('');
+    detail.innerHTML = `<div class="weapon-detail__hero" style="--weapon-accent:${weapon.accent}"><div class="weapon-detail__art">${this.weaponIllustration(weapon)}</div><div class="weapon-detail__title"><span class="eyebrow">${weapon.role}</span><h3>${weapon.name}</h3><span>${weapon.caliber} · ${weapon.pellets > 1 ? `${weapon.pellets} PELLET LOAD` : 'SINGLE PROJECTILE'}</span></div></div>
+      <div class="weapon-stat-grid">${currentStats.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
+      <div class="weapon-detail__action">${action}</div>
+      <div class="upgrade-heading"><div><span class="eyebrow">// WEAPON MODIFICATIONS</span><h4>UPGRADE TREE</h4></div><small>5 LEVELS EACH</small></div>
+      <div class="upgrade-list">${upgradeRows}</div>`;
+  }
+
   // ────────────────────────────────────────────────────────────── stats
 
   syncStats(): void {
@@ -276,6 +428,7 @@ export class UI {
     this.q('#menu-best').textContent = formatScore(this.meta.bestScore);
     this.q('#menu-wave').textContent = String(Math.max(1, this.meta.bestWave)).padStart(2, '0');
     this.q('#menu-kills').textContent = this.meta.totalKills.toLocaleString('en-US');
+    this.refreshArsenal();
   }
 
   setMeta(meta: MetaStats): void {
@@ -291,7 +444,7 @@ export class UI {
   }
 
   private hideScreens(): void {
-    [this.menuScreen, this.pauseScreen, this.gameoverScreen].forEach((el) => {
+    [this.menuScreen, this.pauseScreen, this.gameoverScreen, this.shopScreen].forEach((el) => {
       el.classList.remove('is-active');
       el.setAttribute('aria-hidden', 'true');
     });
@@ -414,9 +567,14 @@ export class UI {
   closeAllModals(): void {
     this.closeSettings();
     this.closeHowTo();
+    this.closeShop(false);
   }
 
   closeTopOverlay(): boolean {
+    if (this.shopScreen.classList.contains('is-active')) {
+      this.closeShop();
+      return true;
+    }
     if (this.settingsModal.classList.contains('is-open')) {
       this.closeSettings();
       return true;
@@ -431,7 +589,8 @@ export class UI {
   get hasOverlayOpen(): boolean {
     return (
       this.settingsModal.classList.contains('is-open') ||
-      this.howtoModal.classList.contains('is-open')
+      this.howtoModal.classList.contains('is-open') ||
+      this.shopScreen.classList.contains('is-active')
     );
   }
 
@@ -449,6 +608,8 @@ export class UI {
       kills: -1,
       score: -1,
       multiplier: -1,
+      coins: -1,
+      weaponName: '',
       hostiles: -1,
       waveProgress: -1,
       countdown: '',
@@ -460,6 +621,18 @@ export class UI {
   updateHud(h: HudState): void {
     this.lastHud = h;
     const c = this.c;
+
+    if (h.coins !== c.coins) {
+      c.coins = h.coins;
+      document.querySelectorAll<HTMLElement>('[data-coins]').forEach((el) => {
+        el.textContent = h.coins.toLocaleString('en-US');
+      });
+      if (this.shopScreen.classList.contains('is-active')) this.renderShop();
+    }
+    if (h.weaponName !== c.weaponName) {
+      c.weaponName = h.weaponName;
+      this.q('#hud-weapon-name').textContent = h.weaponName.toUpperCase();
+    }
 
     if (h.health !== c.health) {
       c.health = h.health;

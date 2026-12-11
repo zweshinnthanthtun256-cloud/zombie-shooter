@@ -99,7 +99,7 @@ async function hook(page) {
   await page.keyboard.press('r');
   await page.waitForTimeout(120);
   const reloading = await page.evaluate(() => window.__deadZone.game.player.reloading);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1850);
   const reloaded = await page.evaluate(() => {
     const p = window.__deadZone.game.player;
     return { reloading: p.reloading, ammo: p.ammo, mag: p.magSize };

@@ -40,6 +40,8 @@ export interface HudState {
   countdown: string;
   countdownVisible: boolean;
   phase: WavePhase;
+  coins: number;
+  weaponName: string;
 }
 
 export interface FloatingText {

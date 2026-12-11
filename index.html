@@ -85,9 +85,11 @@
           </div>
         </div>
 
+        <div class="hud-wallet" aria-label="Coin balance"><span>¢</span><b data-coins>0</b></div>
+
         <div class="hud-ammo" id="hud-ammo-panel">
           <div class="hud-ammo__head">
-            <span class="hud-eyebrow">PRIMARY · M4 CARBINE</span>
+            <span class="hud-eyebrow">PRIMARY · <b id="hud-weapon-name">PISTOL</b></span>
             <span class="hud-ammo__cal">5.56</span>
           </div>
           <div class="hud-ammo__numbers">
@@ -128,6 +130,7 @@
         </div>
 
         <button class="touch-btn touch-btn--dodge" id="btn-touch-dodge" type="button" aria-label="Dodge roll">DODGE</button>
+        <button class="touch-btn touch-btn--switch" id="btn-touch-switch" type="button" aria-label="Switch weapon">SWAP</button>
         <button class="touch-btn touch-btn--reload" id="btn-touch-reload" type="button" aria-label="Reload weapon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2" /><path d="M20 4v7h-7" /></svg>
           <span>RELOAD</span>
@@ -218,6 +221,17 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
                 </span>
               </button>
+
+              <button class="menu-btn menu-btn--shop" id="btn-shop" type="button">
+                <span class="menu-btn__index">04</span>
+                <span class="menu-btn__body">
+                  <span class="menu-btn__label">ARSENAL</span>
+                  <span class="menu-btn__hint">WEAPONS &amp; FIELD UPGRADES</span>
+                </span>
+                <span class="menu-btn__arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                </span>
+              </button>
             </nav>
 
             <div class="menu-record">
@@ -293,6 +307,7 @@
               <span>RESUME</span>
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
             </button>
+            <button class="action-btn" id="btn-pause-shop" type="button"><span>OPEN ARSENAL</span><span class="action-btn__key">$</span></button>
             <button class="action-btn" id="btn-pause-settings" type="button"><span>SETTINGS</span><span class="action-btn__key">04</span></button>
             <button class="action-btn" id="btn-pause-restart" type="button"><span>RESTART RUN</span><span class="action-btn__key">↻</span></button>
             <button class="action-btn action-btn--ghost" id="btn-pause-menu" type="button"><span>ABANDON · MAIN MENU</span></button>
@@ -301,8 +316,22 @@
             <div><span>WAVE</span><b id="pause-wave">01</b></div>
             <div><span>SCORE</span><b id="pause-score">0</b></div>
             <div><span>KILLS</span><b id="pause-kills">0</b></div>
+            <div><span>COINS</span><b data-coins>0</b></div>
           </div>
         </div>
+      </section>
+
+      <!-- ══════════════════ WEAPON ARSENAL ══════════════════ -->
+      <section id="screen-shop" class="screen screen--shop" aria-label="Weapon arsenal" aria-hidden="true">
+        <header class="shop-topbar">
+          <div><span class="eyebrow">// FIELD REQUISITION · 07</span><h2 class="shop-heading">WEAPON ARSENAL</h2></div>
+          <div class="shop-topbar__right"><div class="shop-wallet"><span>¢</span><b data-coins>0</b><small>COINS</small></div><button class="shop-close" id="btn-shop-close" type="button" aria-label="Close arsenal">×</button></div>
+        </header>
+        <div class="shop-layout">
+          <nav class="shop-list" id="shop-list" aria-label="Available weapons"></nav>
+          <section class="shop-detail" id="shop-detail" aria-live="polite"></section>
+        </div>
+        <footer class="shop-footer"><span>FIELD CREDITS ARE PERSISTED LOCALLY</span><span>DEAD ZONE // QUARTERMASTER</span></footer>
       </section>
 
       <!-- ══════════════════ GAME OVER ══════════════════ -->

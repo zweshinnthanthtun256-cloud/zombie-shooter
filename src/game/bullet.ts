@@ -7,10 +7,11 @@ export class Bullet {
   dirY: number;
   speed = 1900;
   damage: number;
+  color: string;
   life = 0.85;
   active = true;
 
-  constructor(x: number, y: number, angle: number, damage: number) {
+  constructor(x: number, y: number, angle: number, damage: number, color = '#ffb03a') {
     this.x = x;
     this.y = y;
     this.prevX = x;
@@ -18,6 +19,7 @@ export class Bullet {
     this.dirX = Math.cos(angle);
     this.dirY = Math.sin(angle);
     this.damage = damage;
+    this.color = color;
   }
 
   update(dt: number): void {
@@ -35,7 +37,7 @@ export class Bullet {
     const tailX = this.x - this.dirX * 30;
     const tailY = this.y - this.dirY * 30;
     const grad = ctx.createLinearGradient(this.x, this.y, tailX, tailY);
-    grad.addColorStop(0, 'rgba(255, 236, 185, 0.95)');
+    grad.addColorStop(0, this.color);
     grad.addColorStop(0.3, 'rgba(255, 176, 58, 0.6)');
     grad.addColorStop(1, 'rgba(255, 120, 20, 0)');
     ctx.strokeStyle = grad;

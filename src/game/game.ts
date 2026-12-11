@@ -24,9 +24,8 @@ import type { EnemyType, FloatingText, GamePhase, HudState, PickupType, RunStats
 import { World, PLAYER_START, WORLD_H, WORLD_W } from './world';
 import { Zombie } from './zombie';
 import type { UI } from '../ui/ui';
+import { Arsenal, type WeaponId } from './arsenal';
 
-const FIRE_INTERVAL = 0.115;
-const BULLET_DAMAGE = 40;
 const DODGE_COST = 32;
 
 const THREATS = [
@@ -88,6 +87,7 @@ export class Game {
   private readonly audio: AudioManager;
   private readonly input: Input;
   private readonly touch: TouchControls;
+  private readonly arsenal: Arsenal;
   private readonly canvas: HTMLCanvasElement;
 
   private raf = 0;
@@ -98,6 +98,9 @@ export class Game {
   private dryAmmoTimer = 0;
   private lastDamageTime = -999;
   private disposed = false;
+  private readonly visibilityHandler = (): void => {
+    if (document.hidden && this.phase === 'playing') this.pause();
+  };
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -106,6 +109,7 @@ export class Game {
     audio: AudioManager,
     input: Input,
     touch: TouchControls,
+    arsenal: Arsenal,
   ) {
     this.canvas = canvas;
     this.ui = ui;
@@ -113,6 +117,7 @@ export class Game {
     this.audio = audio;
     this.input = input;
     this.touch = touch;
+    this.arsenal = arsenal;
 
     this.renderer = new Renderer(canvas, settings);
     this.particles = new ParticleSystem(this.qualityMultiplier());
@@ -128,9 +133,7 @@ export class Game {
       this.camera.setShakeEnabled(this.settings.data.shake);
     });
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.phase === 'playing') this.pause();
-    });
+    document.addEventListener('visibilitychange', this.visibilityHandler);
 
     this.lastTimestamp = performance.now();
     this.raf = requestAnimationFrame(this.tick);
@@ -278,6 +281,7 @@ export class Game {
     this.floats = [];
     this.particles.clear();
     this.player.reset(PLAYER_START.x, PLAYER_START.y);
+    this.applySelectedWeapon(true);
     this.phase = 'playing';
     this.showPlayer = true;
     this.time = 0;
@@ -413,14 +417,17 @@ export class Game {
     this.wavePhase = 'intermission';
     this.waveTimer = 5;
     const bonus = 150 * this.wave;
+    const coinBonus = 100 * this.wave;
     this.score += bonus;
+    this.arsenal.earn(coinBonus);
     this.ui.showBanner(
       `WAVE ${String(this.wave).padStart(2, '0')} CLEARED`,
       'SECTOR SECURE',
       'NEXT ASSAULT IN 5',
     );
-    this.ui.showToast(`SECTOR BONUS +${bonus}`, 1800);
-    this.addFloat(this.player.x, this.player.y - 42, `+${bonus} SECTOR BONUS`, '#ffb03a', 13, 1.5);
+    this.ui.showToast(`SECTOR BONUS +${bonus} · +${coinBonus} COINS`, 1800);
+    this.addFloat(this.player.x, this.player.y - 42, `+${coinBonus} COINS`, '#ffb03a', 14, 1.5);
+    this.updateHud();
     this.audio.waveClear();
     this.spawnPickup('ammo', this.player.x + (Math.random() - 0.5) * 100, this.player.y + (Math.random() - 0.5) * 100);
     if (this.player.health < 60) {
@@ -514,6 +521,7 @@ export class Game {
     // dodge input
     if (this.input.wasPressed('Space')) this.dodge();
     if (this.input.wasPressed('KeyR')) this.reload();
+    if (this.input.wasPressed('KeyQ')) this.cycleWeapon();
     if (this.input.wasPressed('KeyP')) this.pause();
 
     let moveX = 0;
@@ -642,25 +650,77 @@ export class Game {
 
   private shoot(): void {
     const p = this.player;
+    const definition = this.arsenal.selectedWeapon;
+    const stats = this.arsenal.stats(definition.id);
     p.ammo--;
-    p.fireTimer = FIRE_INTERVAL;
-    p.muzzleFlash = 0.055;
-    p.recoil = Math.min(1.3, p.recoil + 0.34);
+    p.fireTimer = stats.interval;
+    p.muzzleFlash = definition.id === 'shotgun' ? 0.095 : 0.055;
+    p.recoil = Math.min(1.3, p.recoil + (definition.id === 'sniper' ? 0.62 : definition.id === 'shotgun' ? 0.5 : 0.25));
     this.shotsFired++;
-    this.camera.addTrauma(0.055);
-    this.crosshairSpread = Math.min(1, this.crosshairSpread + 0.13);
+    this.camera.addTrauma(definition.id === 'sniper' || definition.id === 'shotgun' ? 0.12 : 0.055);
+    this.crosshairSpread = Math.min(1, this.crosshairSpread + 0.1);
 
-    const spread = 0.012 + p.recoil * 0.022 + p.moving * 0.008;
-    const angle = p.aim + (Math.random() - 0.5) * spread * 2;
+    const spread = stats.spread + p.recoil * (definition.id === 'sniper' ? 0.004 : 0.014) + p.moving * 0.012;
     const muzzle = p.getMuzzle();
-    this.bullets.push(new Bullet(muzzle.x, muzzle.y, angle, BULLET_DAMAGE));
+    for (let i = 0; i < stats.pellets; i++) {
+      const pelletOffset = stats.pellets > 1
+        ? ((i / (stats.pellets - 1)) - 0.5) * spread * 1.65
+        : 0;
+      const angle = p.aim + pelletOffset + (Math.random() - 0.5) * spread;
+      const bullet = new Bullet(muzzle.x, muzzle.y, angle, stats.damage, definition.accent);
+      bullet.speed = stats.projectileSpeed;
+      this.bullets.push(bullet);
+      if (definition.id === 'shotgun' && i < 4) {
+        this.particles.sparks(muzzle.x, muzzle.y, Math.cos(angle), Math.sin(angle), 2);
+      }
+    }
 
-    this.particles.sparks(muzzle.x, muzzle.y, Math.cos(angle), Math.sin(angle), 4 + Math.round(p.recoil * 3));
-    this.particles.smoke(muzzle.x, muzzle.y, 1, 7, '200,190,170');
+    this.particles.sparks(muzzle.x, muzzle.y, Math.cos(p.aim), Math.sin(p.aim), definition.id === 'sniper' ? 10 : 4 + Math.round(p.recoil * 3));
+    this.particles.smoke(muzzle.x, muzzle.y, definition.id === 'shotgun' ? 3 : 1, definition.id === 'sniper' ? 11 : 7, '200,190,170');
     this.particles.casing(p.x, p.y, Math.cos(p.aim), Math.sin(p.aim));
     this.audio.shoot();
-    this.flashAlpha = Math.max(this.flashAlpha, 0.018);
+    this.flashAlpha = Math.max(this.flashAlpha, definition.id === 'sniper' ? 0.045 : 0.018);
     this.flashColor = '#fff4dd';
+  }
+
+  applySelectedWeapon(refill = true): void {
+    const p = this.player;
+    const stats = this.arsenal.stats(this.arsenal.data.selected);
+    p.magSize = stats.magazine;
+    p.reloadDuration = stats.reload;
+    if (refill) {
+      p.reloading = false;
+      p.reloadTimer = 0;
+      p.ammo = stats.magazine;
+      p.reserve = stats.magazine * 4;
+    } else {
+      p.ammo = Math.min(p.ammo, stats.magazine);
+    }
+  }
+
+  selectWeapon(id: WeaponId, refill = true): void {
+    const changed = this.arsenal.data.selected !== id;
+    if (!this.arsenal.select(id)) return;
+    this.applySelectedWeapon(refill);
+    this.updateHud();
+    if (changed) this.ui.showToast(`${this.arsenal.selectedWeapon.name.toUpperCase()} EQUIPPED`);
+  }
+
+  weaponUpgraded(id: WeaponId): void {
+    if (this.arsenal.data.selected !== id) return;
+    this.applySelectedWeapon(false);
+    this.updateHud();
+  }
+
+  cycleWeapon(): void {
+    const owned = this.arsenal.data.owned;
+    if (owned.length < 2) {
+      this.ui.showToast('NO OTHER WEAPONS IN LOADOUT');
+      return;
+    }
+    const index = owned.indexOf(this.arsenal.data.selected);
+    this.selectWeapon(owned[(index + 1) % owned.length]);
+    this.ui.refreshArsenal();
   }
 
   reload(): void {
@@ -778,13 +838,16 @@ export class Game {
     this.comboTimer = 3.4;
     this.multiplier = Math.min(5, 1 + Math.floor(this.combo / 3) * 0.5);
     const points = Math.round(z.scoreValue * this.multiplier);
+    const coinReward = z.type === 'brute' ? 25 : z.type === 'runner' ? 14 : 10;
     this.score += points;
+    this.arsenal.earn(coinReward);
     this.hitmarker = 0.3;
     this.hitmarkerKill = true;
     this.camera.addTrauma(0.17);
     this.audio.kill();
     this.world.addBlood(z.x, z.y, Math.cos(z.angle), Math.sin(z.angle), z.type === 'brute' ? 1.4 : 1);
     this.addFloat(z.x, z.y - 30, `+${points}`, '#ffcf7a', 14, 1.05);
+    this.addFloat(z.x, z.y - 48, `+${coinReward} COINS`, '#ffb03a', 10, 0.9);
     if (this.combo > 1 && this.combo % 5 === 0) {
       this.addFloat(z.x, z.y - 48, `×${this.multiplier.toFixed(1)} CHAIN`, '#ff8c1a', 11, 1.1);
       this.ui.showToast(`${this.combo} KILL CHAIN · ×${this.multiplier.toFixed(1)}`, 1200);
@@ -1162,6 +1225,8 @@ export class Game {
       countdown,
       countdownVisible,
       phase: this.wavePhase,
+      coins: this.arsenal.data.coins,
+      weaponName: this.arsenal.selectedWeapon.name,
     };
     this.ui.updateHud(hud);
   }
@@ -1173,6 +1238,7 @@ export class Game {
   dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
     this.renderer.dispose();
     this.input.dispose();
     this.touch.dispose();

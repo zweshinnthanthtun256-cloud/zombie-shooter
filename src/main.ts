@@ -4,6 +4,7 @@ import { Input } from './core/input';
 import { Settings, loadStats } from './core/settings';
 import { TouchControls } from './core/touch';
 import { Game } from './game/game';
+import { Arsenal } from './game/arsenal';
 import { UI } from './ui/ui';
 
 
@@ -16,7 +17,8 @@ if (!canvas || !touchRoot) {
 
 const settings = new Settings();
 const audio = new AudioManager(settings);
-const ui = new UI(settings, audio);
+const arsenal = new Arsenal();
+const ui = new UI(settings, audio, arsenal);
 const input = new Input(canvas);
 
 // Start the mouse marker slightly above the operative so the first aim is natural.
@@ -27,9 +29,10 @@ let game: Game | null = null;
 const touch = new TouchControls(touchRoot, {
   onReload: () => game?.reload(),
   onDodge: () => game?.dodge(),
+  onSwitchWeapon: () => game?.cycleWeapon(),
 });
 
-game = new Game(canvas, ui, settings, audio, input, touch);
+game = new Game(canvas, ui, settings, audio, input, touch, arsenal);
 
 const activeGame = game;
 ui.actions = {
@@ -38,6 +41,8 @@ ui.actions = {
   resume: () => activeGame.resume(),
   restart: () => activeGame.startRun(),
   menu: () => activeGame.goToMenu(),
+  selectWeapon: (id, refill) => activeGame.selectWeapon(id, refill),
+  weaponUpgraded: (id) => activeGame.weaponUpgraded(id),
 };
 
 // Seed the menu with persisted records and make sure body classes are in sync.
