@@ -56,6 +56,7 @@ ui.actions = {
   selectWeapon: (id) => activeGame.selectWeapon(id),
   weaponUpgraded: (id) => activeGame.weaponUpgraded(id),
   buyAmmo: (id) => activeGame.buyAmmo(id),
+  continueMap: () => activeGame.continueMap(),
 };
 
 // Seed the menu with persisted records and make sure body classes are in sync.

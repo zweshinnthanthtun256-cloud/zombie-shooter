@@ -971,6 +971,7 @@ body.is-touch .touch.is-active {
 }
 
 .touch-btn {
+  z-index:5;
   position: absolute;
   pointer-events: auto;
   touch-action: none;
@@ -2883,4 +2884,65 @@ body:not(.state-playing) { touch-action: pan-y; }
   .joystick { left:calc(12px + var(--safe-l)); bottom:calc(10px + var(--safe-b)); width:108px; height:108px; }
   .joystick__knob { width:46px; height:46px; margin:-23px 0 0 -23px; }
   .hud-map { top:calc(90px + var(--safe-t)); right:calc(8px + var(--safe-r)); width:150px; }
+}
+
+/* Twin-stick controls and special-weapon HUD polish */
+.move-zone { position:absolute; z-index:1; left:0; bottom:0; width:50%; height:72%; pointer-events:auto; touch-action:none; }
+.joystick { z-index:2; pointer-events:none; transition:opacity .12s ease; }
+.joystick.is-active { transition:none; }
+.aim-zone { z-index:1; width:50%; height:72%; background:transparent; }
+.aim-stick { position:fixed; z-index:3; left:auto; right:calc(44px + var(--safe-r)); bottom:calc(184px + var(--safe-b)); width:110px; height:110px; display:grid; place-items:center; border:1px solid rgba(84,207,255,.42); border-radius:50%; color:rgba(160,226,255,.68); background:radial-gradient(circle,rgba(8,31,42,.7),rgba(7,13,17,.42) 70%); opacity:0; transform:scale(.88); transition:opacity .1s,transform .1s; pointer-events:none; }
+.aim-stick.is-active { opacity:1; transform:scale(1); }
+.aim-stick__ring { position:absolute; inset:12px; border:1px dashed rgba(102,210,255,.32); border-radius:50%; }
+.aim-stick__ring::before,.aim-stick__ring::after { content:''; position:absolute; background:rgba(102,210,255,.18); }
+.aim-stick__ring::before { width:1px; top:-5px; bottom:-5px; left:50%; }
+.aim-stick__ring::after { height:1px; left:-5px; right:-5px; top:50%; }
+.aim-stick__knob { position:absolute; width:42px; height:42px; left:50%; top:50%; margin:-21px; border:1px solid rgba(117,220,255,.7); border-radius:50%; background:radial-gradient(circle at 35% 30%,rgba(190,245,255,.42),rgba(29,109,144,.74)); box-shadow:0 0 16px rgba(48,183,255,.34),inset 0 1px rgba(255,255,255,.3); }
+.aim-stick > span { position:absolute; bottom:-17px; font:8px var(--mono); letter-spacing:.2em; text-shadow:0 1px 5px #000; }
+.aim-zone__hint { right:calc(130px + var(--safe-r)); color:rgba(160,226,255,.32); }
+.aim-zone__hint b { color:rgba(84,207,255,.55); }
+.hud-weapon-mark { display:inline-grid; place-items:center; flex:none; width:22px; height:22px; margin-right:4px; border:1px solid rgba(255,255,255,.16); color:var(--weapon-color,var(--amber)); font:12px var(--mono); }
+.hud-ammo__head { align-items:center; }
+.hud-ammo[data-weapon-id="laser"] { --weapon-color:#54cfff; border-right-color:rgba(84,207,255,.68); }
+.hud-ammo[data-weapon-id="flame"] { --weapon-color:#ff8b38; border-right-color:rgba(255,139,56,.68); }
+.hud-ammo.is-energy .hud-ammo__slash,.hud-ammo.is-energy #hud-reserve { display:none; }
+.hud-ammo.is-energy .hud-ammo__numbers b { color:#8ce4ff; }
+.hud-ammo.is-energy .hud-ammo__reload { color:#8ce4ff; }
+.hud-ammo.is-fuel .hud-ammo__numbers b { color:#ffb36c; }
+.weapon-detail__title p { max-width:32em; margin-top:8px; color:#b5bbb1; font-size:12px; line-height:1.35; }
+.ammo-market--energy { align-items:center; }
+.ammo-market__badge { display:grid; place-items:center; width:42px; height:42px; flex:none; border:1px solid rgba(84,207,255,.4); border-radius:50%; color:#75dcff; font:22px var(--mono); background:rgba(52,170,220,.08); }
+.map-complete { position:absolute; z-index:60; inset:0; display:grid; place-items:center; padding:calc(18px + var(--safe-t)) calc(18px + var(--safe-r)) calc(18px + var(--safe-b)) calc(18px + var(--safe-l)); background:rgba(3,7,8,.78); backdrop-filter:blur(7px); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .35s ease,visibility .35s; }
+.map-complete.is-active { opacity:1; visibility:visible; pointer-events:auto; }
+.map-complete__panel { width:min(520px,100%); padding:clamp(22px,6vw,42px); border:1px solid rgba(255,176,58,.38); background:linear-gradient(145deg,rgba(16,23,23,.98),rgba(6,9,10,.98)); box-shadow:0 24px 90px rgba(0,0,0,.7),inset 0 0 44px rgba(255,176,58,.035); animation:mapArrive .65s cubic-bezier(.16,.8,.2,1) both; }
+.map-complete__panel > .eyebrow { color:var(--amber); font:10px var(--mono); letter-spacing:.2em; }
+.map-complete__panel h2 { margin-top:8px; font:clamp(36px,9vw,62px)/.95 var(--display); letter-spacing:.04em; }
+.map-complete__panel > p { margin-top:9px; color:var(--muted); font:10px var(--mono); letter-spacing:.14em; }
+.map-complete__readout { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:24px 0 16px; }
+.map-complete__readout > div,.map-complete__next { display:flex; flex-direction:column; gap:6px; padding:12px; border:1px solid rgba(255,255,255,.09); background:rgba(255,255,255,.025); }
+.map-complete__readout small,.map-complete__next small { color:var(--muted); font:8px var(--mono); letter-spacing:.13em; }
+.map-complete__readout b { color:#f3eee4; font:clamp(18px,5vw,25px) var(--mono); }
+.map-complete__readout > div:last-child b { color:var(--amber); }
+.map-complete__next { border-color:rgba(147,165,108,.3); }
+.map-complete__next b { color:#d5e0bb; font:clamp(24px,6vw,34px) var(--display); }
+.map-complete__next span { color:#aab39c; font:9px var(--mono); letter-spacing:.12em; }
+#btn-map-continue { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:54px; margin-top:16px; padding:0 18px; border:1px solid rgba(255,176,58,.48); color:#fff1d8; background:linear-gradient(90deg,#86251d,#c14a25); font:19px var(--display); letter-spacing:.08em; }
+#btn-map-continue span { color:var(--amber); font:24px var(--mono); }
+@keyframes mapArrive { from { opacity:0; transform:translateY(18px) scale(.97); } to { opacity:1; transform:none; } }
+@media (max-width:760px) {
+  .aim-stick { right:calc(34px + var(--safe-r)); bottom:calc(184px + var(--safe-b)); width:90px; height:90px; }
+  .aim-stick__knob { width:36px; height:36px; margin:-18px; }
+  .aim-zone__hint { display:flex; right:calc(12px + var(--safe-r)); bottom:calc(50% + 28px); font-size:7px; }
+  .hud-weapon-mark { width:18px; height:18px; margin-right:2px; font-size:10px; }
+  .hud-ammo.is-energy .hud-ammo__numbers b { font-size:clamp(20px,7vw,27px); }
+  .weapon-detail__title p { font-size:10px; }
+}
+@media (max-width:380px) and (orientation:portrait) {
+  .aim-stick { right:calc(26px + var(--safe-r)); bottom:calc(170px + var(--safe-b)); width:78px; height:78px; }
+  .aim-stick__knob { width:32px; height:32px; margin:-16px; }
+  .hud-weapon-mark { width:16px; height:16px; font-size:9px; }
+}
+@media (max-height:430px) and (orientation:landscape) {
+  .aim-stick { right:calc(110px + var(--safe-r)); bottom:calc(28px + var(--safe-b)); width:78px; height:78px; }
+  .move-zone,.aim-zone { height:100%; }
 }

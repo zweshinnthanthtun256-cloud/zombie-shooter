@@ -10,6 +10,8 @@ export class Bullet {
   color: string;
   life = 0.85;
   active = true;
+  pierces = 0;
+  readonly hitTargets = new Set<object>();
 
   constructor(x: number, y: number, angle: number, damage: number, color = '#ffb03a') {
     this.x = x;
@@ -38,8 +40,8 @@ export class Bullet {
     const tailY = this.y - this.dirY * 30;
     const grad = ctx.createLinearGradient(this.x, this.y, tailX, tailY);
     grad.addColorStop(0, this.color);
-    grad.addColorStop(0.3, 'rgba(255, 176, 58, 0.6)');
-    grad.addColorStop(1, 'rgba(255, 120, 20, 0)');
+    grad.addColorStop(0.3, this.color === '#54cfff' ? 'rgba(84, 207, 255, 0.62)' : 'rgba(255, 176, 58, 0.6)');
+    grad.addColorStop(1, this.color === '#54cfff' ? 'rgba(35, 115, 255, 0)' : 'rgba(255, 120, 20, 0)');
     ctx.strokeStyle = grad;
     ctx.lineWidth = 2.1;
     ctx.lineCap = 'round';

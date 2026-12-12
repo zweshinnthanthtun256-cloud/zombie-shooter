@@ -10,8 +10,8 @@
     <meta name="description" content="DEAD ZONE: SURVIVAL — an atmospheric top-down zombie survival shooter. Hold the line, survive the night." />
     <title>DEAD ZONE: SURVIVAL</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060809'/%3E%3Cpath d='M16 5c-5 0-9 4-9 9 0 3 2 5 4 6v4c0 1 1 2 2 2h6c1 0 2-1 2-2v-4c2-1 4-3 4-6 0-5-4-9-9-9z' fill='%23c1121f'/%3E%3Ccircle cx='12.5' cy='14' r='1.8' fill='%23080a0b'/%3E%3Ccircle cx='19.5' cy='14' r='1.8' fill='%23080a0b'/%3E%3C/svg%3E" />
-    <script type="module" crossorigin src="/assets/index-BaLjfypr.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BzTS_9lK.css">
+    <script type="module" crossorigin src="/assets/index-DPaG7UH6.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DagaC6Fu.css">
   </head>
   <body class="state-menu">
     <div id="app">
@@ -99,6 +99,7 @@
 
         <div class="hud-ammo" id="hud-ammo-panel">
           <div class="hud-ammo__head">
+            <span class="hud-weapon-mark" id="hud-weapon-mark" aria-hidden="true">P</span>
             <span class="hud-eyebrow">PRIMARY · <b id="hud-weapon-name">PISTOL</b></span>
             <span class="hud-ammo__cal" id="hud-ammo-caliber">9MM</span>
           </div>
@@ -128,8 +129,10 @@
 
       <!-- ══════════════════ TOUCH CONTROLS ══════════════════ -->
       <div id="touch" class="touch" aria-hidden="true">
-        <div class="aim-zone" id="aim-zone">
-          <div class="aim-zone__hint"><span>DRAG TO AIM</span><b>FIRE</b></div>
+        <div class="move-zone" id="move-zone" aria-label="Movement controls"></div>
+        <div class="aim-zone" id="aim-zone" aria-label="Aim controls">
+          <div class="aim-stick" id="aim-stick" aria-hidden="true"><div class="aim-stick__ring"></div><div class="aim-stick__knob" id="aim-stick-knob"></div><span>AIM</span></div>
+          <div class="aim-zone__hint"><span>RIGHT STICK</span><b>AIM</b></div>
         </div>
 
         <div class="joystick" id="joystick">
@@ -150,6 +153,17 @@
           <span class="touch-btn__label">FIRE</span>
         </button>
       </div>
+
+      <section id="screen-map-complete" class="map-complete" aria-hidden="true" aria-label="Map completed">
+        <div class="map-complete__panel">
+          <span class="eyebrow">SECTOR SECURED</span>
+          <h2>MAP COMPLETED</h2>
+          <p>HOSTILE ACTIVITY SUPPRESSED</p>
+          <div class="map-complete__readout"><div><small>FINAL SCORE</small><b id="map-complete-score">0</b></div><div><small>COINS EARNED</small><b id="map-complete-coins">+0 ¢</b></div></div>
+          <div class="map-complete__next"><small>NEXT DEPLOYMENT</small><b id="map-complete-name">MILITARY BASE</b><span id="map-complete-difficulty">MEDIUM THREAT</span></div>
+          <button id="btn-map-continue" type="button">DEPLOY TO NEXT MAP <span>→</span></button>
+        </div>
+      </section>
 
       <!-- ══════════════════ MAIN MENU ══════════════════ -->
       <section id="screen-menu" class="screen screen--menu is-active" aria-label="Main menu">
@@ -425,7 +439,7 @@
               <h3><span>02</span> MOBILE CONTROLS</h3>
               <ul class="keylist">
                 <li><span class="keylist__keys"><em class="touchdot touchdot--move"></em></span><span>Left stick — move 360°</span></li>
-                <li><span class="keylist__keys"><em class="touchdot touchdot--aim"></em></span><span>Drag right side — aim &amp; fire</span></li>
+                <li><span class="keylist__keys"><em class="touchdot touchdot--aim"></em></span><span>Right stick aim · FIRE button shoots</span></li>
                 <li><span class="keylist__keys"><kbd>FIRE</kbd></span><span>Hold for auto-aim fire</span></li>
                 <li><span class="keylist__keys"><kbd>RELOAD</kbd></span><span>Swap magazine</span></li>
                 <li><span class="keylist__keys"><kbd>DODGE</kbd></span><span>Escape a grab</span></li>

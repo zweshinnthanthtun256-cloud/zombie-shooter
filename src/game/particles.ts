@@ -104,7 +104,7 @@ export class ParticleSystem {
     }
   }
 
-  sparks(x: number, y: number, dirX: number, dirY: number, amount = 6): void {
+  sparks(x: number, y: number, dirX: number, dirY: number, amount = 6, color?: string): void {
     const count = this.amount(amount);
     for (let i = 0; i < count; i++) {
       const angle = Math.atan2(dirY, dirX) + randRange(Math.random, -1.1, 1.1);
@@ -122,7 +122,7 @@ export class ParticleSystem {
         drag: 4.5,
         rot: 0,
         spin: 0,
-        color: Math.random() > 0.4 ? '#ffcf7a' : '#ff9a3c',
+        color: color ?? (Math.random() > 0.4 ? '#ffcf7a' : '#ff9a3c'),
         add: true,
       });
     }

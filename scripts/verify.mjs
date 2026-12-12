@@ -326,6 +326,7 @@ async function hook(page) {
   });
   const fireBox = await page.locator('#btn-touch-fire').boundingBox();
   await page.mouse.move(fireBox.x + fireBox.width / 2, fireBox.y + fireBox.height / 2);
+  await page.evaluate(() => { window.__deadZone.game.player.aim = 0; });
   await page.mouse.down();
   await page.waitForTimeout(900);
   await page.mouse.up();
@@ -333,19 +334,46 @@ async function hook(page) {
     const g = window.__deadZone.game;
     return { fired: g.shotsFired, hits: g.shotsHit, ammo: g.player.ammo };
   });
-  log('touch fire auto-aims and hits', fireState.fired > 0 && fireState.hits > 0, JSON.stringify(fireState));
+  log('hold-to-fire follows the current manual aim and hits', fireState.fired > 0 && fireState.hits > 0, JSON.stringify(fireState));
   await page.screenshot({ path: `${OUT}/10-mobile-firing.png` });
 
-  // Aim-drag zone fires too
+  // The right stick changes aim without implicitly firing.
   const zone = await page.locator('#aim-zone').boundingBox();
   const zx = zone.x + zone.width * 0.6;
   const zy = zone.y + zone.height * 0.5;
+  const shotsBeforeAim = await page.evaluate(() => window.__deadZone.game.shotsFired);
   await page.mouse.move(zx, zy);
   await page.mouse.down();
-  await page.waitForTimeout(450);
+  await page.mouse.move(zx + 42, zy, { steps: 4 });
+  await page.waitForTimeout(320);
+  const manualAim = await page.evaluate(() => ({
+    active: window.__deadZone.game.touch.aimActive,
+    angle: window.__deadZone.game.touch.aimAngle,
+    playerAim: window.__deadZone.game.player.aim,
+    shots: window.__deadZone.game.shotsFired,
+    stickCenter: (() => { const r = document.querySelector('#aim-stick').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })(),
+  }));
   await page.mouse.up();
-  const zoneFired = await page.evaluate(() => window.__deadZone.game.shotsFired);
-  log('aim-zone drag fires', zoneFired > fireState.fired, `${fireState.fired} -> ${zoneFired}`);
+  log('right-stick aims independently without firing', manualAim.active && Math.abs(manualAim.angle) < 0.1 && Math.abs(manualAim.playerAim) < 0.25 && manualAim.shots === shotsBeforeAim && Math.abs(manualAim.stickCenter.x - zx) < 2 && Math.abs(manualAim.stickCenter.y - zy) < 2, JSON.stringify(manualAim));
+
+  // Three simultaneous touch points: movement, aim, and held fire.
+  const moveStart = { x: 52, y: 610 };
+  const aimStart = { x: 0.69 * 390, y: 0.55 * 844 };
+  const fireRect = await page.locator('#btn-touch-fire').boundingBox();
+  const firePoint = { x: fireRect.x + fireRect.width / 2, y: fireRect.y + fireRect.height / 2 };
+  const cdp = await context.newCDPSession(page);
+  const simultaneousBefore = await page.evaluate(() => ({ x: window.__deadZone.game.player.x, y: window.__deadZone.game.player.y, shots: window.__deadZone.game.shotsFired }));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...moveStart, id: 1 }, { ...aimStart, id: 2 }, { ...firePoint, id: 3 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: moveStart.x + 40, y: moveStart.y, id: 1 }, { x: aimStart.x + 36, y: aimStart.y, id: 2 }, { ...firePoint, id: 3 }] });
+  await page.waitForTimeout(500);
+  const simultaneousAfter = await page.evaluate(() => ({
+    x: window.__deadZone.game.player.x, y: window.__deadZone.game.player.y,
+    shots: window.__deadZone.game.shotsFired, aiming: window.__deadZone.game.touch.aimActive,
+    firing: window.__deadZone.game.touch.fireButton,
+  }));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  log('multitouch move + aim + continuous fire', simultaneousAfter.aiming && simultaneousAfter.firing && simultaneousAfter.shots > simultaneousBefore.shots && Math.hypot(simultaneousAfter.x - simultaneousBefore.x, simultaneousAfter.y - simultaneousBefore.y) > 10, JSON.stringify({ simultaneousBefore, simultaneousAfter }));
 
   // Pause tap
   await page.tap('#btn-pause');

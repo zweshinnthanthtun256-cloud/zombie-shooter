@@ -27,6 +27,12 @@ import type { UI } from '../ui/ui';
 import { Arsenal, type WeaponId } from './arsenal';
 
 const DODGE_COST = 32;
+const MAPS = [
+  { name: 'ABANDONED CITY', difficulty: 'EASY THREAT' },
+  { name: 'MILITARY BASE', difficulty: 'MEDIUM THREAT' },
+  { name: 'DARK FACTORY', difficulty: 'HARD THREAT' },
+  { name: 'ZOMBIE RESEARCH LAB', difficulty: 'EXTREME THREAT' },
+];
 
 const THREATS = [
   'INFECTED INBOUND',
@@ -89,6 +95,7 @@ export class Game {
   private nextWave = 1;
 
   score = 0;
+  mapCoinsEarned = 0;
   kills = 0;
   combo = 0;
   comboTimer = 0;
@@ -111,6 +118,10 @@ export class Game {
   private emberTimer = 0;
   private growlTimer = 4;
   private dryAmmoTimer = 0;
+  private energyRechargeTimer = 0;
+  private flameFuelRemainder = 0;
+  private readonly smoothedTouchMove = { x: 0, y: 0 };
+  private pendingMapIndex: number | null = null;
   private lastDamageTime = -999;
   private disposed = false;
   private readonly visibilityHandler = (): void => {
@@ -293,7 +304,7 @@ export class Game {
     if (this.phase === 'playing' || this.phase === 'paused') {
       this.arsenal.setAmmoLoadout(this.equippedWeaponId, this.player.ammo, this.player.reserve);
     }
-    this.world.clearDecals();
+    this.world.setMap(0);
     this.zombies = [];
     this.bullets = [];
     this.pickups = [];
@@ -306,6 +317,7 @@ export class Game {
     this.time = 0;
     this.runTime = 0;
     this.score = 0;
+    this.mapCoinsEarned = 0;
     this.kills = 0;
     this.combo = 0;
     this.comboTimer = 0;
@@ -316,9 +328,12 @@ export class Game {
     this.crosshairSpread = 0;
     this.lastDamageTime = -999;
     this.dryAmmoTimer = 0;
+    this.energyRechargeTimer = 0;
+    this.flameFuelRemainder = 0;
     this.emberTimer = 0;
     this.growlTimer = 4;
     this.wave = 1;
+    this.pendingMapIndex = null;
     this.prepareWave(1);
     this.wavePhase = 'prep';
     this.waveTimer = 2.4;
@@ -328,6 +343,7 @@ export class Game {
     this.camera.snapTo(PLAYER_START.x, PLAYER_START.y, this.targetZoom());
     this.input.flush();
     this.touch.reset();
+    this.touch.aimAngle = this.player.aim;
     this.ui.showGame();
     this.ui.showBanner('SECTOR 07 // OPERATION NIGHTFALL', 'WAVE 01', THREATS[0]);
     this.audio.unlock();
@@ -344,7 +360,7 @@ export class Game {
   }
 
   resume(): void {
-    if (this.phase !== 'paused') return;
+    if (this.phase !== 'paused' || this.pendingMapIndex !== null) return;
     this.phase = 'playing';
     this.input.flush();
     this.touch.reset();
@@ -440,6 +456,7 @@ export class Game {
     const bonus = 150 * this.wave;
     const coinBonus = 100 * this.wave;
     this.score += bonus;
+    this.mapCoinsEarned += coinBonus;
     this.arsenal.earn(coinBonus);
     this.ui.showBanner(
       `WAVE ${String(this.wave).padStart(2, '0')} CLEARED`,
@@ -450,10 +467,44 @@ export class Game {
     this.addFloat(this.player.x, this.player.y - 42, `+${coinBonus} COINS`, '#ffb03a', 14, 1.5);
     this.updateHud();
     this.audio.waveClear();
+    if (this.wave % 10 === 0 && this.wave < 40) {
+      const nextMap = Math.min(3, Math.floor(this.wave / 10));
+      this.pendingMapIndex = nextMap;
+      this.phase = 'paused';
+      this.arsenal.setAmmoLoadout(this.equippedWeaponId, this.player.ammo, this.player.reserve);
+      this.ui.showMapCompleted(this.score, this.mapCoinsEarned, MAPS[nextMap].name, MAPS[nextMap].difficulty);
+      return;
+    }
     this.spawnPickup('ammo', this.player.x + (Math.random() - 0.5) * 100, this.player.y + (Math.random() - 0.5) * 100);
     if (this.player.health < 60) {
       this.spawnPickup('medkit', this.player.x + (Math.random() - 0.5) * 120, this.player.y + (Math.random() - 0.5) * 120);
     }
+  }
+
+  continueMap(): void {
+    if (this.phase !== 'paused' || this.pendingMapIndex === null) return;
+    const nextMap = this.pendingMapIndex;
+    this.pendingMapIndex = null;
+    this.world.setMap(nextMap);
+    this.world.clearDecals();
+    this.zombies.length = 0;
+    this.bullets.length = 0;
+    this.pickups.length = 0;
+    this.player.x = PLAYER_START.x;
+    this.player.y = PLAYER_START.y;
+    this.player.recoil = 0;
+    this.player.fireTimer = 0;
+    this.camera.snapTo(this.player.x, this.player.y, this.targetZoom());
+    this.mapCoinsEarned = 0;
+    this.wave++;
+    this.prepareWave(this.wave);
+    this.wavePhase = 'spawning';
+    this.phase = 'playing';
+    this.ui.closeMapCompleted();
+    this.audio.waveHorn();
+    this.ui.showBanner(`MAP ${nextMap + 1} // ${MAPS[nextMap].name}`, `WAVE ${String(this.wave).padStart(2, '0')}`, MAPS[nextMap].difficulty);
+    this.lastTimestamp = performance.now();
+    this.updateHud();
   }
 
   private spawnZombie(): void {
@@ -530,9 +581,25 @@ export class Game {
     if (p.reloading) {
       p.reloadTimer += dt;
       if (p.reloadTimer >= p.reloadDuration) {
-        p.finishReload();
+        if (this.equippedWeaponId === 'laser') {
+          p.ammo = p.magSize;
+          p.reloading = false;
+          p.reloadTimer = 0;
+        } else p.finishReload();
         this.arsenal.setAmmoLoadout(this.equippedWeaponId, p.ammo, p.reserve);
         this.audio.reloadEnd();
+      }
+    }
+
+    if (this.equippedWeaponId === 'laser' && !p.reloading && p.ammo < p.magSize) {
+      const triggerHeld = this.input.mouseDown || this.touch.fireButton;
+      if (!triggerHeld || p.ammo < 4) {
+        this.energyRechargeTimer += dt;
+        const recharge = this.arsenal.stats('laser').recharge / Math.max(1, p.magSize);
+        while (this.energyRechargeTimer >= recharge && p.ammo < p.magSize) {
+          this.energyRechargeTimer -= recharge;
+          p.ammo++;
+        }
       }
     }
 
@@ -558,9 +625,11 @@ export class Game {
     const keyboard = this.input.getMoveVector();
     moveX = keyboard.x;
     moveY = keyboard.y;
-    if (Math.hypot(this.touch.moveX, this.touch.moveY) > 0.08) {
-      moveX = this.touch.moveX;
-      moveY = this.touch.moveY;
+    this.smoothedTouchMove.x = damp(this.smoothedTouchMove.x, this.touch.moveX, 20, dt);
+    this.smoothedTouchMove.y = damp(this.smoothedTouchMove.y, this.touch.moveY, 20, dt);
+    if (Math.hypot(this.smoothedTouchMove.x, this.smoothedTouchMove.y) > 0.08) {
+      moveX = this.smoothedTouchMove.x;
+      moveY = this.smoothedTouchMove.y;
     }
 
     if (p.dodgeTimer > 0) {
@@ -603,34 +672,19 @@ export class Game {
     const p = this.player;
     const w = this.viewWidth();
     const h = this.viewHeight();
-    const touchAiming = this.touch.aimActive || this.touch.fireButton;
-    let target: { x: number; y: number } | null = null;
+    const manualTouchAim = this.touch.aimActive;
+    let desired = p.aim;
     this.autoAimTarget = null;
 
-    if (this.touch.fireButton) {
-      const nearest = this.findNearestZombie(1050);
-      if (nearest) {
-        this.autoAimTarget = nearest;
-        target = { x: nearest.x, y: nearest.y };
-      }
-    }
-    if (!target && this.touch.aimActive) {
-      target = this.camera.screenToWorld(this.touch.aimX, this.touch.aimY, w, h);
-    }
-    if (!target && !this.touch.fireButton && this.input.mouseMoved) {
-      target = this.camera.screenToWorld(this.input.mouse.x, this.input.mouse.y, w, h);
-    }
-    if (!target) {
-      target = {
-        x: p.x + Math.cos(p.aim) * 240,
-        y: p.y + Math.sin(p.aim) * 240,
-      };
+    if (manualTouchAim) {
+      desired = this.touch.aimAngle;
+    } else if (!this.touch.fireButton && this.input.mouseMoved) {
+      const mouseTarget = this.camera.screenToWorld(this.input.mouse.x, this.input.mouse.y, w, h);
+      desired = Math.atan2(mouseTarget.y - p.y, mouseTarget.x - p.x);
     }
 
-    let desired = Math.atan2(target.y - p.y, target.x - p.x);
-
-    // Touch aim assist — subtle magnetism toward nearby threats.
-    if (touchAiming && !this.autoAimTarget && this.settings.data.aimAssist > 0) {
+    // Assist is deliberately limited to the held trigger; the right stick remains a precise 360° aim input.
+    if (!manualTouchAim && this.touch.fireButton && this.settings.data.aimAssist > 0) {
       const assist = this.settings.data.aimAssist / 100;
       const nearest = this.findNearestZombie(820);
       if (nearest) {
@@ -645,33 +699,30 @@ export class Game {
       }
     }
 
-    const sensitivity = this.settings.data.sensitivity;
-    const turnSpeed = 12 + sensitivity * 5.2;
+    const turnSpeed = manualTouchAim ? 48 : 12 + this.settings.data.sensitivity * 5.2;
     p.aim = angleLerp(p.aim, desired, 1 - Math.exp(-turnSpeed * dt));
-
-    if (this.autoAimTarget) {
-      this.aimTarget = { x: this.autoAimTarget.x, y: this.autoAimTarget.y };
-    } else {
-      this.aimTarget = target;
-    }
+    this.aimTarget = {
+      x: p.x + Math.cos(p.aim) * 420,
+      y: p.y + Math.sin(p.aim) * 420,
+    };
   }
 
   private updateShooting(dt: number): void {
     const p = this.player;
-    const firing = this.input.mouseDown || this.touch.fireButton || this.touch.aimActive;
+    const firing = this.input.mouseDown || this.touch.fireButton;
 
     if (p.fireTimer <= 0 && firing && !p.reloading) {
-      if (p.ammo > 0) {
+      const shotCost = this.equippedWeaponId === 'laser' ? 4 : 1;
+      if (p.ammo >= shotCost) {
         this.shoot();
+      } else if (this.equippedWeaponId === 'laser') {
+        p.fireTimer = 0.12;
       } else {
-        if (p.reserve > 0) {
-          this.reload();
-        } else {
-          if (p.fireTimer <= 0) {
-            this.audio.empty();
-            this.ui.showToast('NO AMMO — SCAVENGE FIELD DROPS');
-            p.fireTimer = 0.5;
-          }
+        if (p.reserve > 0) this.reload();
+        else if (p.fireTimer <= 0) {
+          this.audio.empty();
+          this.ui.showToast('NO AMMO — SCAVENGE FIELD DROPS');
+          p.fireTimer = 0.5;
         }
       }
     }
@@ -681,10 +732,14 @@ export class Game {
     const p = this.player;
     const definition = this.arsenal.selectedWeapon;
     const stats = this.arsenal.stats(definition.id);
-    p.ammo--;
+    if (definition.id === 'flame') {
+      this.shootFlame(stats.damage, stats.interval, stats.range, stats.burnDuration, stats.efficiency);
+      return;
+    }
+    p.ammo -= definition.id === 'laser' ? 4 : 1;
     p.fireTimer = stats.interval;
-    p.muzzleFlash = definition.id === 'shotgun' ? 0.095 : 0.055;
-    p.recoil = Math.min(1.3, p.recoil + (definition.id === 'sniper' ? 0.62 : definition.id === 'shotgun' ? 0.5 : 0.25));
+    p.muzzleFlash = definition.id === 'shotgun' ? 0.095 : definition.id === 'laser' ? 0.075 : 0.055;
+    p.recoil = Math.min(1.3, p.recoil + (definition.id === 'sniper' ? 0.62 : definition.id === 'shotgun' ? 0.5 : definition.id === 'laser' ? 0.18 : 0.25));
     this.shotsFired++;
     this.camera.addTrauma(definition.id === 'sniper' || definition.id === 'shotgun' ? 0.12 : 0.055);
     this.crosshairSpread = Math.min(1, this.crosshairSpread + 0.1);
@@ -692,24 +747,62 @@ export class Game {
     const spread = stats.spread + p.recoil * (definition.id === 'sniper' ? 0.004 : 0.014) + p.moving * 0.012;
     const muzzle = p.getMuzzle();
     for (let i = 0; i < stats.pellets; i++) {
-      const pelletOffset = stats.pellets > 1
-        ? ((i / (stats.pellets - 1)) - 0.5) * spread * 1.65
-        : 0;
+      const pelletOffset = stats.pellets > 1 ? ((i / (stats.pellets - 1)) - 0.5) * spread * 1.65 : 0;
       const angle = p.aim + pelletOffset + (Math.random() - 0.5) * spread;
       const bullet = new Bullet(muzzle.x, muzzle.y, angle, stats.damage, definition.accent);
       bullet.speed = stats.projectileSpeed;
+      if (definition.id === 'laser') bullet.pierces = stats.penetration;
       this.bullets.push(bullet);
-      if (definition.id === 'shotgun' && i < 4) {
-        this.particles.sparks(muzzle.x, muzzle.y, Math.cos(angle), Math.sin(angle), 2);
-      }
+      if (definition.id === 'shotgun' && i < 4) this.particles.sparks(muzzle.x, muzzle.y, Math.cos(angle), Math.sin(angle), 2);
     }
 
-    this.particles.sparks(muzzle.x, muzzle.y, Math.cos(p.aim), Math.sin(p.aim), definition.id === 'sniper' ? 10 : 4 + Math.round(p.recoil * 3));
-    this.particles.smoke(muzzle.x, muzzle.y, definition.id === 'shotgun' ? 3 : 1, definition.id === 'sniper' ? 11 : 7, '200,190,170');
-    this.particles.casing(p.x, p.y, Math.cos(p.aim), Math.sin(p.aim));
-    this.audio.shoot();
-    this.flashAlpha = Math.max(this.flashAlpha, definition.id === 'sniper' ? 0.045 : 0.018);
-    this.flashColor = '#fff4dd';
+    const energy = definition.id === 'laser';
+    this.particles.sparks(muzzle.x, muzzle.y, Math.cos(p.aim), Math.sin(p.aim), energy ? 8 : definition.id === 'sniper' ? 10 : 4 + Math.round(p.recoil * 3), energy ? '#65dcff' : undefined);
+    if (!energy) this.particles.smoke(muzzle.x, muzzle.y, definition.id === 'shotgun' ? 3 : 1, definition.id === 'sniper' ? 11 : 7, '200,190,170');
+    if (!energy) this.particles.casing(p.x, p.y, Math.cos(p.aim), Math.sin(p.aim));
+    if (energy) this.audio.laserShot(); else this.audio.shoot(definition.id);
+    this.flashAlpha = Math.max(this.flashAlpha, energy ? 0.026 : definition.id === 'sniper' ? 0.045 : 0.018);
+    this.flashColor = energy ? '#69d9ff' : '#fff4dd';
+  }
+
+  private shootFlame(damage: number, interval: number, range: number, burnDuration: number, fuelEfficiency: number): void {
+    const p = this.player;
+    const muzzle = p.getMuzzle();
+    p.fireTimer = interval;
+    this.flameFuelRemainder += fuelEfficiency;
+    const fuelUsed = Math.floor(this.flameFuelRemainder);
+    if (fuelUsed > 0) {
+      p.ammo = Math.max(0, p.ammo - fuelUsed);
+      this.flameFuelRemainder -= fuelUsed;
+    }
+    p.muzzleFlash = 0.085;
+    p.recoil = Math.min(1.3, p.recoil + 0.055);
+    this.shotsFired++;
+    const dirX = Math.cos(p.aim);
+    const dirY = Math.sin(p.aim);
+    const flameEnd = { x: muzzle.x + dirX * range, y: muzzle.y + dirY * range };
+    this.particles.ember(muzzle.x + dirX * 28, muzzle.y + dirY * 28, 8);
+    this.particles.sparks(muzzle.x, muzzle.y, dirX, dirY, 5, '#ff8738');
+    this.audio.flameShot();
+
+    for (const z of this.zombies) {
+      if (z.dying) continue;
+      const dx = z.x - muzzle.x;
+      const dy = z.y - muzzle.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > range + z.radius) continue;
+      const angle = Math.atan2(dy, dx);
+      if (Math.abs(angleDiff(p.aim, angle)) > 0.34 + z.radius / Math.max(20, distance)) continue;
+      if (this.world.obstacles.some((ob) => segmentIntersectsRect(muzzle.x, muzzle.y, z.x, z.y, ob))) continue;
+      this.damageZombie(z, damage, dirX, dirY);
+      z.burningTimer = Math.max(z.burningTimer, burnDuration);
+      z.burnDamage = Math.max(z.burnDamage, Math.max(3, damage * 0.42));
+      z.burnTick = Math.min(z.burnTick || 0.32, 0.32);
+      this.particles.ember(z.x, z.y - 5, 3);
+    }
+    this.particles.ember(flameEnd.x, flameEnd.y, 3);
+    this.flashAlpha = Math.max(this.flashAlpha, 0.018);
+    this.flashColor = '#ff8b38';
   }
 
   applySelectedWeapon(refill = true): void {
@@ -719,7 +812,7 @@ export class Game {
     const loadout = this.arsenal.ammoLoadout(id);
     p.weaponId = id;
     p.magSize = stats.magazine;
-    p.reloadDuration = stats.reload;
+    p.reloadDuration = id === 'laser' ? stats.recharge : stats.reload;
     if (refill) {
       p.reloading = false;
       p.reloadTimer = 0;
@@ -744,7 +837,7 @@ export class Game {
       const loadout = this.arsenal.ammoLoadout(id);
       p.weaponId = id;
       p.magSize = stats.magazine;
-      p.reloadDuration = stats.reload;
+      p.reloadDuration = id === 'laser' ? stats.recharge : stats.reload;
       p.ammo = Math.min(loadout.loaded, stats.magazine);
       p.reserve = loadout.reserve;
       p.reloading = false;
@@ -788,7 +881,12 @@ export class Game {
   reload(): void {
     if (this.phase !== 'playing') return;
     const p = this.player;
-    if (p.startReload()) {
+    if (this.equippedWeaponId === 'laser' && !p.reloading && p.ammo < p.magSize) {
+      p.reloading = true;
+      p.reloadTimer = 0;
+      p.reloadDuration = this.arsenal.stats('laser').recharge;
+      this.audio.reloadStart();
+    } else if (p.startReload()) {
       this.audio.reloadStart();
     } else if (p.ammo < p.magSize && p.reserve <= 0) {
       this.audio.empty();
@@ -852,7 +950,7 @@ export class Game {
       let hit: Zombie | null = null;
       let bestDist = Infinity;
       for (const z of this.zombies) {
-        if (z.dying) continue;
+        if (z.dying || b.hitTargets.has(z)) continue;
         const d = segmentPointDistance(b.prevX, b.prevY, b.x, b.y, z.x, z.y);
         if (d < z.radius + 2.5 && d < bestDist) {
           bestDist = d;
@@ -861,8 +959,11 @@ export class Game {
       }
 
       if (hit) {
+        b.hitTargets.add(hit);
         this.damageZombie(hit, b.damage, b.dirX, b.dirY);
-        this.bullets.splice(i, 1);
+        if (b.color === '#54cfff') this.particles.sparks(hit.x, hit.y, -b.dirX, -b.dirY, 8, '#64dcff');
+        if (b.pierces > 0) b.pierces--;
+        else this.bullets.splice(i, 1);
       }
     }
   }
@@ -902,6 +1003,7 @@ export class Game {
     const points = Math.round(z.scoreValue * this.multiplier);
     const coinReward = z.type === 'boss' ? 250 : z.type === 'brute' ? 25 : z.type === 'runner' ? 14 : 10;
     this.score += points;
+    this.mapCoinsEarned += coinReward;
     this.arsenal.earn(coinReward);
     this.hitmarker = 0.3;
     this.hitmarkerKill = true;
@@ -949,6 +1051,16 @@ export class Game {
       z.hitFlash = Math.max(0, z.hitFlash - dt);
       z.attackTimer = Math.max(0, z.attackTimer - dt);
       z.attackAnim = Math.max(0, z.attackAnim - dt * 3.4);
+      if (z.burningTimer > 0) {
+        z.burningTimer = Math.max(0, z.burningTimer - dt);
+        z.burnTick -= dt;
+        if (z.burnTick <= 0 && z.burningTimer > 0) {
+          z.burnTick = 0.48;
+          this.damageZombie(z, z.burnDamage, Math.cos(z.angle), Math.sin(z.angle));
+          this.particles.ember(z.x, z.y - 7, 2);
+        }
+        if (z.dying) continue;
+      }
 
       const dx = p.x - z.x;
       const dy = p.y - z.y;
@@ -1073,10 +1185,18 @@ export class Game {
   private collectPickup(pickup: Pickup): void {
     const p = this.player;
     if (pickup.type === 'ammo') {
-      p.reserve = Math.min(240, p.reserve + 18);
-      this.arsenal.setAmmoLoadout(this.equippedWeaponId, p.ammo, p.reserve);
-      this.addFloat(pickup.x, pickup.y - 20, '+18 AMMO', '#ffb03a', 13, 1);
-      this.ui.showToast('AMMUNITION +18', 1100);
+      if (this.equippedWeaponId === 'laser') {
+        p.ammo = Math.min(p.magSize, p.ammo + 18);
+        this.energyRechargeTimer = 0;
+        this.arsenal.setAmmoLoadout(this.equippedWeaponId, p.ammo, 0);
+        this.addFloat(pickup.x, pickup.y - 20, '+18 ENERGY', '#54cfff', 13, 1);
+        this.ui.showToast('ENERGY CELL +18', 1100);
+      } else {
+        p.reserve = Math.min(240, p.reserve + 18);
+        this.arsenal.setAmmoLoadout(this.equippedWeaponId, p.ammo, p.reserve);
+        this.addFloat(pickup.x, pickup.y - 20, '+18 AMMO', '#ffb03a', 13, 1);
+        this.ui.showToast('AMMUNITION +18', 1100);
+      }
       this.audio.pickup();
     } else {
       p.health = Math.min(p.maxHealth, p.health + 30);
@@ -1092,7 +1212,7 @@ export class Game {
 
   private updateEmergencyAmmo(dt: number): void {
     const p = this.player;
-    if (p.ammo === 0 && p.reserve === 0 && p.reloadTimer <= 0) {
+    if (this.equippedWeaponId !== 'laser' && p.ammo === 0 && p.reserve === 0 && p.reloadTimer <= 0) {
       this.dryAmmoTimer += dt;
       if (this.dryAmmoTimer > 2.2) {
         this.dryAmmoTimer = 0;
@@ -1281,8 +1401,8 @@ export class Game {
       ammo: p.ammo,
       magSize: p.magSize,
       reserve: p.reserve,
-      reloading: p.reloading,
-      reloadProgress: p.reloadProgress,
+      reloading: p.reloading || (this.equippedWeaponId === 'laser' && p.ammo < p.magSize),
+      reloadProgress: this.equippedWeaponId === 'laser' && !p.reloading ? p.ammo / Math.max(1, p.magSize) : p.reloadProgress,
       wave: this.wave,
       kills: this.kills,
       score: this.score,
@@ -1294,6 +1414,7 @@ export class Game {
       phase: this.wavePhase,
       coins: this.arsenal.data.coins,
       weaponName: this.arsenal.selectedWeapon.name,
+      weaponId: this.equippedWeaponId,
       dayPhase: this.dayPhase,
     };
     this.ui.updateHud(hud);

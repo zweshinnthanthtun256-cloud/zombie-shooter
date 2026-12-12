@@ -19,6 +19,7 @@ export class Renderer {
   private readonly mapCanvas: HTMLCanvasElement;
   private readonly mapCtx: CanvasRenderingContext2D;
   private mapLastDraw = -1;
+  private mapLastIndex = -1;
   private fogSprite: HTMLCanvasElement;
   private fogLayers: FogLayer[] = [];
   private settings: Settings;
@@ -214,6 +215,10 @@ export class Renderer {
   private renderMinimap(game: Game): void {
     const panel = document.querySelector('#hud-map');
     if (!panel?.classList.contains('is-open')) return;
+    if (game.world.mapIndex !== this.mapLastIndex) {
+      this.mapLastIndex = game.world.mapIndex;
+      this.mapLastDraw = -1;
+    }
     if (game.elapsed - this.mapLastDraw < 0.1) return;
     this.mapLastDraw = game.elapsed;
 
@@ -430,7 +435,8 @@ export class Renderer {
       const lamp = game.world.lamps[i];
       const s = cam.worldToScreen(lamp.x, lamp.y, w, h);
       const flick = 0.75 + Math.sin(game.elapsed * (1.1 + i * 0.19) + i) * 0.12;
-      glow(s.x, s.y, lamp.radius * zoom * 0.9, [255, 182, 92], 0.05 * flick);
+      const color: [number, number, number] = lamp.warm ? [255, 182, 92] : game.world.mapIndex === 3 ? [70, 154, 255] : [220, 235, 145];
+      glow(s.x, s.y, lamp.radius * zoom * 0.9, color, 0.05 * flick);
     }
 
     for (const fire of game.world.fires) {
@@ -443,7 +449,8 @@ export class Renderer {
       const m = game.player.getMuzzle();
       const s = cam.worldToScreen(m.x, m.y, w, h);
       const p = Math.min(1, game.player.muzzleFlash / 0.055);
-      glow(s.x, s.y, 140 * zoom, [255, 205, 120], 0.22 * p);
+      const color: [number, number, number] = game.player.weaponId === 'laser' ? [78, 195, 255] : game.player.weaponId === 'flame' ? [255, 126, 46] : [255, 205, 120];
+      glow(s.x, s.y, 140 * zoom, color, 0.22 * p);
     }
 
     for (const p of game.pickups) {
@@ -563,8 +570,9 @@ export class Renderer {
     }
 
     const spread = 7 + game.crosshairSpread * 18 + Math.abs(game.player.moving) * 3;
+    const special = game.player.weaponId === 'laser' ? '84,207,255' : game.player.weaponId === 'flame' ? '255,150,74' : '240,238,230';
     ctx.save();
-    ctx.strokeStyle = 'rgba(240, 238, 230, 0.72)';
+    ctx.strokeStyle = `rgba(${special}, 0.78)`;
     ctx.lineWidth = 1.3;
     ctx.lineCap = 'butt';
 
@@ -588,7 +596,7 @@ export class Renderer {
       ctx.fill();
     }
     // center dot
-    ctx.fillStyle = game.player.ammo > 0 ? 'rgba(255, 70, 82, 0.95)' : 'rgba(255, 176, 58, 0.95)';
+    ctx.fillStyle = game.player.ammo > 0 ? game.player.weaponId === 'laser' ? 'rgba(84,207,255,.98)' : game.player.weaponId === 'flame' ? 'rgba(255,150,74,.98)' : 'rgba(255, 70, 82, 0.95)' : 'rgba(255, 176, 58, 0.95)';
     ctx.beginPath();
     ctx.arc(tx, ty, 1.5, 0, Math.PI * 2);
     ctx.fill();

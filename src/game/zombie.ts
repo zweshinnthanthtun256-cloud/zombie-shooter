@@ -51,6 +51,9 @@ export class Zombie {
   skin: string;
   pants: string;
   spawnAlpha = 1;
+  burningTimer = 0;
+  burnTick = 0;
+  burnDamage = 0;
 
   constructor(
     type: EnemyType,
@@ -345,6 +348,21 @@ export class Zombie {
     }
 
     ctx.restore();
+
+    if (this.burningTimer > 0 && !this.dying) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(0.82, this.burningTimer * 0.45);
+      ctx.fillStyle = '#ff7a24';
+      ctx.beginPath();
+      ctx.ellipse(this.x, this.y - 5, this.radius * 0.9, this.radius * 1.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffe27a';
+      ctx.beginPath();
+      ctx.arc(this.x + Math.sin(time * 16 + this.seed * 9) * 5, this.y - this.radius * 0.55, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // health bar
     if (!this.ambient && !this.dying && (this.hp < this.maxHp || this.type === 'boss')) {

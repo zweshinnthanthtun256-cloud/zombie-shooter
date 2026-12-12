@@ -224,7 +224,9 @@ export class Player {
     const sniper = this.weaponId === 'sniper';
     const smg = this.weaponId === 'smg';
     const carbine = this.weaponId === 'carbine';
-    const barrelEnd = pistol ? 17 : shotgun ? 27 : sniper ? 38 : carbine ? 29 : smg ? 21 : 25;
+    const laser = this.weaponId === 'laser';
+    const flame = this.weaponId === 'flame';
+    const barrelEnd = pistol ? 17 : shotgun ? 27 : sniper ? 38 : laser ? 34 : flame ? 28 : carbine ? 29 : smg ? 21 : 25;
     if (!pistol) {
       const stockLength = sniper ? 17 : smg ? 7 : 12;
       roundRectPath(ctx, -6 - stockLength, 0.2, stockLength + 3, 4.2, 1.4);
@@ -272,6 +274,19 @@ export class Player {
       ctx.fill();
       ctx.fillStyle = '#7b8b83';
       ctx.fillRect(5, -5.3, 4, .6);
+    } else if (laser) {
+      ctx.fillStyle = '#101b25';
+      roundRectPath(ctx, -2, -4.5, 15, 3, 1);
+      ctx.fill();
+      ctx.fillStyle = '#54cfff';
+      ctx.fillRect(4, -4.1, 5, 1.1);
+      ctx.fillRect(12, -0.5, 3, 1.4);
+    } else if (flame) {
+      ctx.fillStyle = '#36251b';
+      roundRectPath(ctx, -2, 3.2, 7, 11, 1.4);
+      ctx.fill();
+      ctx.fillStyle = '#ff8b38';
+      ctx.fillRect(1, -3.4, 5, 1.2);
     } else if (carbine) {
       ctx.fillStyle = '#131817';
       roundRectPath(ctx, -1, -4, 11, 2.3, 1);
@@ -328,7 +343,8 @@ export class Player {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.translate(35.5, 2.1);
-      ctx.fillStyle = `rgba(255,225,160,${0.85 * power})`;
+      const muzzleColor = this.weaponId === 'laser' ? '84,207,255' : this.weaponId === 'flame' ? '255,132,48' : '255,225,160';
+      ctx.fillStyle = `rgba(${muzzleColor},${0.85 * power})`;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(13 * power, -5.5 * power);
@@ -336,7 +352,7 @@ export class Player {
       ctx.lineTo(13 * power, 5.5 * power);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = `rgba(255,175,70,${0.7 * power})`;
+      ctx.fillStyle = `rgba(${muzzleColor},${0.7 * power})`;
       ctx.beginPath();
       ctx.arc(0, 0, 5.5 * power, 0, Math.PI * 2);
       ctx.fill();

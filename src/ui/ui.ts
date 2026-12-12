@@ -13,6 +13,7 @@ export interface UIActions {
   selectWeapon: (id: WeaponId, refill?: boolean) => void;
   weaponUpgraded: (id: WeaponId) => void;
   buyAmmo: (id: WeaponId) => void;
+  continueMap: () => void;
 }
 
 const noop = (): void => undefined;
@@ -27,6 +28,7 @@ export class UI {
     selectWeapon: () => undefined,
     weaponUpgraded: () => undefined,
     buyAmmo: () => undefined,
+    continueMap: noop,
   };
 
   readonly settings: Settings;
@@ -70,6 +72,8 @@ export class UI {
     multiplier: -1,
     coins: -1,
     weaponName: '',
+    weaponId: '',
+    ammoWeaponId: '',
     dayPhase: '',
     hostiles: -1,
     waveProgress: -1,
@@ -166,6 +170,7 @@ export class UI {
     this.q('#btn-pause-shop').addEventListener('click', () => this.openShop());
     this.q('#btn-shop-close').addEventListener('click', () => this.closeShop());
     this.q('#btn-map').addEventListener('click', () => this.toggleMap());
+    this.q('#btn-map-continue').addEventListener('click', () => this.actions.continueMap());
     this.q('#btn-pause').addEventListener('click', () => this.actions.pause());
     this.q('#btn-resume').addEventListener('click', () => this.actions.resume());
     this.q('#btn-pause-restart').addEventListener('click', () => this.actions.restart());
@@ -385,19 +390,29 @@ export class UI {
     const accent = weapon.accent;
     const barrel = weapon.id === 'pistol' ? '126' : weapon.id === 'shotgun' ? '176' : weapon.id === 'sniper' ? '190' : weapon.id === 'carbine' ? '174' : '164';
     const stock = weapon.id === 'pistol' ? '' : '<path d="M37 39H14L5 33v18l10-6h22" fill="#252a28" stroke="#66705d" stroke-width="2"/>';
+    const specialDetail = weapon.id === 'laser'
+      ? '<path d="M54 30h32v3H54zM132 35h33" stroke="#54cfff" stroke-width="2"/><circle cx="145" cy="39" r="5" fill="#54cfff" opacity=".8"/>'
+      : weapon.id === 'flame'
+        ? '<path d="M53 28h25v4H53zM62 50h20v7H62z" fill="#60341d" stroke="#ff8b38" stroke-width="1.5"/><path d="M166 39h18" stroke="#ff8b38" stroke-width="3"/>'
+        : '';
     const magazine = weapon.id === 'pistol'
       ? '<path d="M67 52h15l-2 17H68z" fill="#171b1b" stroke="#596154" stroke-width="2"/>'
       : weapon.id === 'shotgun'
         ? '<path d="M86 50h14v22H88z" fill="#171b1b" stroke="#596154" stroke-width="2"/>'
         : '<path d="M78 49h17l-3 24H81z" fill="#171b1b" stroke="#596154" stroke-width="2"/>';
-    return `<svg class="weapon-art" viewBox="0 0 220 86" role="img" aria-label="${weapon.name} weapon illustration"><path d="M15 67h190" stroke="rgba(255,255,255,.1)"/><path d="M${weapon.id === 'pistol' ? 45 : 28} 35h${barrel}v8H${weapon.id === 'pistol' ? 45 : 28}z" fill="#333a37" stroke="#87907c" stroke-width="2"/><path d="M${barrel} 37h${weapon.id === 'pistol' ? 35 : 25}v4h-${weapon.id === 'pistol' ? 35 : 25}z" fill="#111515"/><path d="M43 32h57v20H43z" rx="3" fill="#282f2c" stroke="#66705d" stroke-width="2"/>${stock}${magazine}<path d="M49 35h26v4H49z" fill="${accent}" opacity=".8"/><path d="M105 34h18v5h-18" fill="#151918"/><circle cx="58" cy="42" r="2" fill="${accent}"/><path d="M120 32h19v4h-19z" fill="#151918" opacity=".8"/></svg>`;
+    return `<svg class="weapon-art" viewBox="0 0 220 86" role="img" aria-label="${weapon.name} weapon illustration"><path d="M15 67h190" stroke="rgba(255,255,255,.1)"/><path d="M${weapon.id === 'pistol' ? 45 : 28} 35h${barrel}v8H${weapon.id === 'pistol' ? 45 : 28}z" fill="#333a37" stroke="#87907c" stroke-width="2"/><path d="M${barrel} 37h${weapon.id === 'pistol' ? 35 : 25}v4h-${weapon.id === 'pistol' ? 35 : 25}z" fill="#111515"/><path d="M43 32h57v20H43z" rx="3" fill="#282f2c" stroke="#66705d" stroke-width="2"/>${stock}${magazine}<path d="M49 35h26v4H49z" fill="${accent}" opacity=".8"/><path d="M105 34h18v5h-18" fill="#151918"/><circle cx="58" cy="42" r="2" fill="${accent}"/><path d="M120 32h19v4h-19z" fill="#151918" opacity=".8"/>${specialDetail}</svg>`;
   }
 
   private formatWeaponStat(category: UpgradeCategory, value: number): string {
     if (category === 'damage') return `${Math.round(value)} DMG`;
     if (category === 'fireRate') return `${(60 / value).toFixed(0)} RPM`;
     if (category === 'magazine') return `${Math.round(value)} ROUNDS`;
-    if (category === 'reload') return `${value.toFixed(2)} SEC`;
+    if (category === 'reload' || category === 'recharge') return `${value.toFixed(2)} SEC`;
+    if (category === 'capacity') return `${Math.round(value)} UNITS`;
+    if (category === 'penetration') return `${Math.round(value)} TARGETS`;
+    if (category === 'range') return `${Math.round(value)} M`;
+    if (category === 'burnDuration') return `${value.toFixed(1)} SEC`;
+    if (category === 'efficiency') return `${Math.round((1 - value) * 100)}% LESS FUEL`;
     return `${(value * 57.3 * 2).toFixed(1)}° SPREAD`;
   }
 
@@ -425,14 +440,12 @@ export class UI {
       : this.arsenal.data.selected === weapon.id
         ? '<button class="arsenal-action is-equipped" type="button" disabled>✓ CURRENTLY EQUIPPED</button>'
         : '<button class="arsenal-action" type="button" data-shop-action="select">EQUIP WEAPON</button>';
-    const currentStats = [
-      ['DAMAGE', `${stats.damage}${stats.pellets > 1 ? ` × ${stats.pellets} PELLETS` : ''}`],
-      ['RATE OF FIRE', `${(60 / stats.interval).toFixed(0)} RPM`],
-      ['MAGAZINE', `${stats.magazine} ROUNDS`],
-      ['RELOAD', `${stats.reload.toFixed(2)} SEC`],
-      ['SPREAD', `${(stats.spread * 57.3 * 2).toFixed(1)}°`],
-    ];
-    const upgradeRows = (Object.keys(UPGRADE_INFO) as UpgradeCategory[]).map((category) => {
+    const currentStats: Array<[string, string]> = weapon.id === 'laser'
+      ? [['DAMAGE', `${stats.damage} / BOLT`], ['RATE OF FIRE', `${(60 / stats.interval).toFixed(0)} RPM`], ['CAPACITY', `${stats.magazine} ENERGY`], ['PENETRATION', `${stats.penetration} TARGETS`], ['RECHARGE', `${stats.recharge.toFixed(2)} SEC FULL`]]
+      : weapon.id === 'flame'
+        ? [['DAMAGE', `${stats.damage} / TICK`], ['RATE OF FIRE', `${(60 / stats.interval).toFixed(0)} TICKS / MIN`], ['FUEL', `${stats.magazine} / ${ammo.reserve}`], ['RANGE', `${stats.range} UNITS`], ['BURN', `${stats.burnDuration.toFixed(1)} SEC`]]
+        : [['DAMAGE', `${stats.damage}${stats.pellets > 1 ? ` × ${stats.pellets} PELLETS` : ''}`], ['RATE OF FIRE', `${(60 / stats.interval).toFixed(0)} RPM`], ['MAGAZINE', `${stats.magazine} ROUNDS`], ['RELOAD', `${stats.reload.toFixed(2)} SEC`], ['SPREAD', `${(stats.spread * 57.3 * 2).toFixed(1)}°`]];
+    const upgradeRows = this.arsenal.upgradeCategories(weapon.id).map((category) => {
       const level = this.arsenal.level(weapon.id, category);
       const cost = this.arsenal.upgradeCost(weapon.id, category);
       const next = this.arsenal.stats(weapon.id);
@@ -443,17 +456,20 @@ export class UI {
         preview = this.arsenal.stats(weapon.id);
         this.arsenal.data.upgrades[weapon.id][category] = saved;
       }
-      const statKey = category === 'fireRate' ? 'interval' : category === 'magazine' ? 'magazine' : category === 'reload' ? 'reload' : category === 'accuracy' ? 'spread' : 'damage';
+      const statKey = category === 'fireRate' ? 'interval' : category === 'magazine' || category === 'capacity' ? 'magazine' : category === 'reload' ? 'reload' : category === 'recharge' ? 'recharge' : category === 'accuracy' ? 'spread' : category === 'penetration' ? 'penetration' : category === 'range' ? 'range' : category === 'burnDuration' ? 'burnDuration' : category === 'efficiency' ? 'efficiency' : 'damage';
       const before = Number(next[statKey]);
       const after = Number(preview[statKey]);
       const previewText = level >= 5 ? 'MAX LEVEL' : `${this.formatWeaponStat(category, before)}  →  ${this.formatWeaponStat(category, after)}`;
       const disabled = !owned || level >= 5 || this.arsenal.data.coins < cost;
       return `<article class="upgrade-row"><div class="upgrade-row__copy"><div><b>${UPGRADE_INFO[category].label}</b><span>LV ${level} <i>→</i> ${Math.min(5, level + 1)}</span></div><small>${UPGRADE_INFO[category].detail}</small><em>${previewText}</em></div><button class="upgrade-btn" type="button" data-shop-action="upgrade" data-category="${category}" ${disabled ? 'disabled' : ''}>${level >= 5 ? 'MAXED' : `UPGRADE<br><b>${cost} ¢</b>`}</button></article>`;
     }).join('');
-    detail.innerHTML = `<div class="weapon-detail__hero" style="--weapon-accent:${weapon.accent}"><div class="weapon-detail__art">${this.weaponIllustration(weapon)}</div><div class="weapon-detail__title"><span class="eyebrow">${weapon.role}</span><h3>${weapon.name}</h3><span>${weapon.caliber} · ${weapon.pellets > 1 ? `${weapon.pellets} PELLET LOAD` : 'SINGLE PROJECTILE'}</span></div></div>
+    const ammoMarket = weapon.id === 'laser'
+      ? `<div class="ammo-market ammo-market--energy"><div><span class="eyebrow">// ENERGY SYSTEM</span><b>${Math.round((ammo.loaded / Math.max(1, stats.magazine)) * 100)}% CHARGED</b><small>AUTO-RECHARGES · ${stats.recharge.toFixed(2)} SEC / UNIT</small></div><span class="ammo-market__badge">∞</span></div>`
+      : `<div class="ammo-market"><div><span class="eyebrow">// ${weapon.id === 'flame' ? 'FUEL SUPPLY' : 'FIELD AMMUNITION'}</span><b>${ammo.loaded} ${weapon.id === 'flame' ? 'FUEL' : 'LOADED'} <i>·</i> ${ammo.reserve} ${weapon.id === 'flame' ? 'RESERVE' : 'RESERVE'}</b><small>CRATE ADDS UP TO ${stats.magazine * 3} ${weapon.id === 'flame' ? 'FUEL' : 'ROUNDS'}</small></div><button class="ammo-buy" type="button" data-shop-action="ammo" ${!owned || ammoCrate <= 0 || this.arsenal.data.coins < ammoCost ? 'disabled' : ''}>${ammoButtonText}</button></div>`;
+    detail.innerHTML = `<div class="weapon-detail__hero" style="--weapon-accent:${weapon.accent}"><div class="weapon-detail__art">${this.weaponIllustration(weapon)}</div><div class="weapon-detail__title"><span class="eyebrow">${weapon.role}</span><h3>${weapon.name}</h3><span>${weapon.caliber} · ${weapon.pellets > 1 ? `${weapon.pellets} PELLET LOAD` : weapon.special === 'laser' ? 'PIERCING ENERGY BOLT' : weapon.special === 'flame' ? 'CONTINUOUS AREA STREAM' : 'SINGLE PROJECTILE'}</span><p>${weapon.description ?? 'Field proven weapon platform for surviving hostile encounters.'}</p></div></div>
       <div class="weapon-stat-grid">${currentStats.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
       <div class="weapon-detail__action">${action}</div>
-      <div class="ammo-market"><div><span class="eyebrow">// FIELD AMMUNITION</span><b>${ammo.loaded} LOADED <i>·</i> ${ammo.reserve} RESERVE</b><small>CRATE ADDS UP TO ${stats.magazine * 3} ROUNDS</small></div><button class="ammo-buy" type="button" data-shop-action="ammo" ${!owned || ammoCrate <= 0 || this.arsenal.data.coins < ammoCost ? 'disabled' : ''}>${ammoButtonText}</button></div>
+      ${ammoMarket}
       <div class="upgrade-heading"><div><span class="eyebrow">// WEAPON MODIFICATIONS</span><h4>UPGRADE TREE</h4></div><small>5 LEVELS EACH</small></div>
       <div class="upgrade-list">${upgradeRows}</div>`;
   }
@@ -481,7 +497,7 @@ export class UI {
   }
 
   private hideScreens(): void {
-    [this.menuScreen, this.pauseScreen, this.gameoverScreen, this.shopScreen].forEach((el) => {
+    [this.menuScreen, this.pauseScreen, this.gameoverScreen, this.shopScreen, this.q('#screen-map-complete')].forEach((el) => {
       el.classList.remove('is-active');
       el.setAttribute('aria-hidden', 'true');
     });
@@ -512,6 +528,28 @@ export class UI {
     this.resetHudCache();
     this.updateTouchActive();
     this.closeAllModals();
+  }
+
+  showMapCompleted(score: number, earnedCoins: number, nextMap: string, difficulty: string): void {
+    this.playingState = false;
+    this.updateTouchActive();
+    this.q('#map-complete-score').textContent = score.toLocaleString('en-US');
+    this.q('#map-complete-coins').textContent = `+${earnedCoins.toLocaleString('en-US')} ¢`;
+    this.q('#map-complete-name').textContent = nextMap;
+    this.q('#map-complete-difficulty').textContent = difficulty;
+    const screen = this.q('#screen-map-complete');
+    screen.classList.add('is-active');
+    screen.setAttribute('aria-hidden', 'false');
+    this.setBodyState('paused');
+  }
+
+  closeMapCompleted(): void {
+    const screen = this.q('#screen-map-complete');
+    screen.classList.remove('is-active');
+    screen.setAttribute('aria-hidden', 'true');
+    this.playingState = true;
+    this.setBodyState('playing');
+    this.updateTouchActive();
   }
 
   showPause(): void {
@@ -610,6 +648,7 @@ export class UI {
   }
 
   closeTopOverlay(): boolean {
+    if (this.q('#screen-map-complete').classList.contains('is-active')) return true;
     if (this.shopScreen.classList.contains('is-active')) {
       this.closeShop();
       return true;
@@ -629,7 +668,8 @@ export class UI {
     return (
       this.settingsModal.classList.contains('is-open') ||
       this.howtoModal.classList.contains('is-open') ||
-      this.shopScreen.classList.contains('is-active')
+      this.shopScreen.classList.contains('is-active') ||
+      this.q('#screen-map-complete').classList.contains('is-active')
     );
   }
 
@@ -649,6 +689,8 @@ export class UI {
       multiplier: -1,
       coins: -1,
       weaponName: '',
+      weaponId: '',
+      ammoWeaponId: '',
       dayPhase: '',
       hostiles: -1,
       waveProgress: -1,
@@ -669,10 +711,17 @@ export class UI {
       });
       if (this.shopScreen.classList.contains('is-active')) this.renderShop();
     }
-    if (h.weaponName !== c.weaponName) {
+    if (h.weaponName !== c.weaponName || h.weaponId !== c.weaponId) {
       c.weaponName = h.weaponName;
+      c.weaponId = h.weaponId;
       this.q('#hud-weapon-name').textContent = h.weaponName.toUpperCase();
-      this.q('#hud-ammo-caliber').textContent = this.arsenal.selectedWeapon.caliber;
+      const weapon = this.arsenal.weapon(h.weaponId as WeaponId);
+      this.q('#hud-ammo-caliber').textContent = weapon.caliber;
+      this.q('#hud-weapon-mark').textContent = ({ pistol: 'P', rifle: 'AR', shotgun: 'SG', smg: 'SM', sniper: 'S', carbine: 'MK', laser: '⚡', flame: 'FL' } as Record<string, string>)[h.weaponId] ?? 'P';
+      this.q('#hud-ammo-panel').dataset.weaponId = h.weaponId;
+      this.q('#hud-reload-label').textContent = h.reloading
+        ? h.weaponId === 'laser' ? 'RECHARGING' : h.weaponId === 'flame' ? 'REFUELING' : 'RELOADING'
+        : h.weaponId === 'laser' ? 'RECHARGE' : h.weaponId === 'flame' ? 'REFUEL' : 'RELOAD';
     }
     if (h.dayPhase !== c.dayPhase) {
       c.dayPhase = h.dayPhase;
@@ -701,17 +750,22 @@ export class UI {
       );
     }
 
-    if (h.ammo !== c.ammo || h.reserve !== c.reserve || h.magSize !== c.magSize) {
+    if (h.ammo !== c.ammo || h.reserve !== c.reserve || h.magSize !== c.magSize || h.weaponId !== c.ammoWeaponId) {
       const ammoChanged = h.ammo !== c.ammo;
       c.ammo = h.ammo;
       c.reserve = h.reserve;
       c.magSize = h.magSize;
-      this.q('#hud-ammo').textContent = String(h.ammo);
-      this.q('#hud-reserve').textContent = String(h.reserve);
+      c.ammoWeaponId = h.weaponId;
       const panel = this.q('#hud-ammo-panel');
+      const laser = h.weaponId === 'laser';
+      const ammoValue = laser ? `${Math.round((h.ammo / Math.max(1, h.magSize)) * 100)}%` : String(h.ammo);
+      this.q('#hud-ammo').textContent = ammoValue;
+      this.q('#hud-reserve').textContent = laser ? 'ENERGY' : String(h.reserve);
+      panel.classList.toggle('is-energy', laser);
+      panel.classList.toggle('is-fuel', h.weaponId === 'flame');
       panel.classList.toggle('is-empty', h.ammo === 0);
       this.q('#hud-ammo').classList.toggle('is-low', h.ammo <= Math.max(2, Math.floor(h.magSize * 0.25)));
-      this.renderPips(h.ammo, h.magSize);
+      this.renderPips(h.ammo, h.magSize, h.weaponId);
       if (ammoChanged) {
         const el = this.q('#hud-ammo');
         el.classList.add('is-bumped');
@@ -722,7 +776,9 @@ export class UI {
     if (h.reloading !== c.reloading) {
       c.reloading = h.reloading;
       this.q('#hud-ammo-panel').classList.toggle('is-reloading', h.reloading);
-      this.q('#hud-reload-label').textContent = h.reloading ? 'RELOADING' : 'RELOAD';
+      this.q('#hud-reload-label').textContent = h.reloading
+        ? h.weaponId === 'laser' ? 'RECHARGING' : h.weaponId === 'flame' ? 'REFUELING' : 'RELOADING'
+        : h.weaponId === 'laser' ? 'RECHARGE' : h.weaponId === 'flame' ? 'REFUEL' : 'RELOAD';
     }
     const progress = Math.round(h.reloadProgress * 100);
     if (progress !== c.reloadProgress) {
@@ -779,11 +835,14 @@ export class UI {
     }
   }
 
-  private renderPips(ammo: number, magSize: number): void {
+  private renderPips(ammo: number, magSize: number, weaponId: string): void {
     const container = this.q('#hud-ammo-pips');
-    if (container.children.length !== magSize) {
+    container.hidden = weaponId === 'laser' || weaponId === 'flame';
+    const displaySize = Math.min(32, magSize);
+    if (weaponId === 'laser' || weaponId === 'flame') return;
+    if (container.children.length !== displaySize) {
       container.innerHTML = '';
-      for (let i = 0; i < magSize; i++) container.appendChild(document.createElement('i'));
+      for (let i = 0; i < displaySize; i++) container.appendChild(document.createElement('i'));
     }
     Array.from(container.children).forEach((el, i) => {
       el.classList.toggle('is-spent', i >= ammo);

@@ -42,6 +42,7 @@ export interface HudState {
   phase: WavePhase;
   coins: number;
   weaponName: string;
+  weaponId: string;
   dayPhase: string;
 }
 

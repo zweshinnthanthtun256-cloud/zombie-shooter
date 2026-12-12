@@ -15,7 +15,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('http://127.0.0.1:5180/', { waitUntil: 'networkidle' });
   await page.click('#btn-shop');
-  check('arsenal lists six weapons', await page.locator('.shop-card').count() === 6);
+  check('arsenal lists eight weapons', await page.locator('.shop-card').count() === 8);
   await page.click('[data-weapon="rifle"]');
   check('insufficient funds prevents purchase', await page.locator('[data-shop-action="buy"]').isDisabled());
   await page.click('[data-weapon="pistol"]');
@@ -23,10 +23,10 @@ try {
 
   await page.evaluate(() => {
     const dz = window.__deadZone;
-    dz.game.arsenal.earn(90000);
+    dz.game.arsenal.earn(900000);
     dz.ui.refreshArsenal();
   });
-  const prices = { rifle: 500, shotgun: 800, smg: 1000, sniper: 1500, carbine: 1800 };
+  const prices = { rifle: 500, shotgun: 800, smg: 1000, sniper: 1500, carbine: 1800, laser: 2600, flame: 3200 };
   for (const [id, price] of Object.entries(prices)) {
     await page.click(`[data-weapon="${id}"]`);
     await page.click('[data-shop-action="buy"]');
@@ -50,9 +50,14 @@ try {
   await page.click('[data-shop-action="select"]');
   check('purchased reserve ammo is applied when weapon is equipped', await page.evaluate(() => window.__deadZone.game.player.reserve === window.__deadZone.game.arsenal.ammoLoadout('pistol').reserve));
 
-  const categories = ['damage', 'fireRate', 'magazine', 'reload', 'accuracy'];
   const upgradeResults = [];
-  for (const id of ['pistol', 'rifle', 'shotgun', 'smg', 'sniper', 'carbine']) {
+  const weaponIds = ['pistol', 'rifle', 'shotgun', 'smg', 'sniper', 'carbine', 'laser', 'flame'];
+  for (const id of weaponIds) {
+    const categories = id === 'laser'
+      ? ['damage', 'fireRate', 'capacity', 'recharge', 'penetration']
+      : id === 'flame'
+        ? ['damage', 'fireRate', 'capacity', 'range', 'burnDuration', 'efficiency']
+        : ['damage', 'fireRate', 'magazine', 'reload', 'accuracy'];
     await page.click(`[data-weapon="${id}"]`);
     const selected = await page.evaluate((weaponId) => window.__deadZone.game.arsenal.data.selected === weaponId, id);
     if (!selected) await page.click('[data-shop-action="select"]');
@@ -72,10 +77,15 @@ try {
       playerReload: window.__deadZone.game.player.reloadDuration,
       maxed: [...document.querySelectorAll('.upgrade-btn')].every((button) => button.disabled && button.textContent.includes('MAXED')),
     }), id);
-    upgradeResults.push({ id, before, ...result });
+    upgradeResults.push({ id, categories, before, ...result });
   }
-  check('all upgrade categories reach level 5 on all six weapons', upgradeResults.length === 6 && upgradeResults.every((weapon) => Object.values(weapon.levels).every((level) => level === 5)));
-  check('each weapon upgrade tree changes live stats', upgradeResults.every(({ before, stats, selected, playerMag, playerReload }) => selected && stats.damage > before.damage && stats.interval < before.interval && stats.magazine > before.magazine && stats.reload < before.reload && stats.spread < before.spread && playerMag === stats.magazine && playerReload === stats.reload));
+  check('all weapon-specific upgrade categories reach level 5', upgradeResults.length === 8 && upgradeResults.every((weapon) => weapon.categories.every((category) => weapon.levels[category] === 5)));
+  check('all upgrade types change live weapon stats', upgradeResults.every(({ id, before, stats, selected, playerMag, playerReload }) => {
+    const basic = stats.damage > before.damage && stats.interval < before.interval && stats.magazine > before.magazine && selected && playerMag === stats.magazine;
+    if (id === 'laser') return basic && stats.recharge < before.recharge && stats.penetration > before.penetration && playerReload === stats.recharge;
+    if (id === 'flame') return basic && stats.range > before.range && stats.burnDuration > before.burnDuration && stats.efficiency < before.efficiency && playerReload === stats.reload;
+    return basic && stats.reload < before.reload && stats.spread < before.spread && playerReload === stats.reload;
+  }));
   check('max-level upgrades are disabled', upgradeResults.every((weapon) => weapon.maxed));
 
   await page.evaluate(() => {
@@ -117,9 +127,32 @@ try {
   });
   check('every fifth wave adds a high-health boss with bounty', bossAndCycle.bossType === 'boss' && bossAndCycle.bossHp >= 1250 && bossAndCycle.bossIncludedInQuota && bossAndCycle.bossReward === 250, JSON.stringify(bossAndCycle));
   check('day/night rotates through dawn/day and back to night', bossAndCycle.night.phase === 'NIGHT' && bossAndCycle.night.light < 0.05 && bossAndCycle.day.phase === 'DAY' && bossAndCycle.day.light > 0.95 && bossAndCycle.day.hud === 'DAY' && bossAndCycle.nightAgain.phase === 'NIGHT');
+  const mapProgression = await page.evaluate(() => {
+    const g = window.__deadZone.game;
+    const ownership = g.arsenal.data.owned.length;
+    const coinsBefore = g.arsenal.data.coins;
+    const transition = (wave) => {
+      g.zombies.length = 0;
+      g.wave = wave;
+      g.wavePhase = 'active';
+      g.spawned = g.quota;
+      g.clearWave();
+      const overlay = document.querySelector('#screen-map-complete').classList.contains('is-active');
+      const nextName = document.querySelector('#map-complete-name').textContent;
+      const heldAtEnd = g.arsenal.data.coins;
+      g.continueMap();
+      return { overlay, nextName, wave: g.wave, mapIndex: g.world.mapIndex, heldAtEnd, after: g.arsenal.data.coins };
+    };
+    const first = transition(10);
+    const second = transition(20);
+    const third = transition(30);
+    return { first, second, third, ownership, coinsBefore, coinsAfter: g.arsenal.data.coins, selected: g.arsenal.data.selected };
+  });
+  check('waves 10/20/30 gate progression and load the next themed map', mapProgression.first.overlay && mapProgression.first.nextName === 'MILITARY BASE' && mapProgression.first.wave === 11 && mapProgression.first.mapIndex === 1 && mapProgression.second.nextName === 'DARK FACTORY' && mapProgression.second.wave === 21 && mapProgression.second.mapIndex === 2 && mapProgression.third.nextName === 'ZOMBIE RESEARCH LAB' && mapProgression.third.wave === 31 && mapProgression.third.mapIndex === 3, JSON.stringify(mapProgression));
+  check('map transitions preserve coins and owned weapons', mapProgression.ownership === 8 && mapProgression.coinsAfter > mapProgression.coinsBefore && mapProgression.first.after === mapProgression.first.heldAtEnd && mapProgression.second.after === mapProgression.second.heldAtEnd && mapProgression.third.after === mapProgression.third.heldAtEnd, JSON.stringify(mapProgression));
   await page.evaluate(() => window.__deadZone.game.startRun());
   await page.click('#btn-map');
-  await page.waitForTimeout(140);
+  await page.waitForTimeout(300);
   const mapState = await page.evaluate(() => {
     const canvas = document.querySelector('#map-canvas');
     const ctx = canvas.getContext('2d');
@@ -153,7 +186,47 @@ try {
     }
     return rows;
   });
-  check('weapons have distinct projectile/damage/fire/mag/reload behavior', weaponRuntime.length === 6 && weaponRuntime.find((row) => row.id === 'shotgun')?.bullets === 7 && weaponRuntime.find((row) => row.id === 'sniper')?.damage > weaponRuntime.find((row) => row.id === 'pistol')?.damage && new Set(weaponRuntime.map((row) => row.interval.toFixed(3))).size >= 4 && new Set(weaponRuntime.map((row) => row.mag)).size >= 4, JSON.stringify(weaponRuntime));
+  check('all eight weapons fire with distinct gameplay profiles', weaponRuntime.length === 8 && weaponRuntime.find((row) => row.id === 'shotgun')?.bullets === 7 && weaponRuntime.find((row) => row.id === 'sniper')?.damage > weaponRuntime.find((row) => row.id === 'pistol')?.damage && new Set(weaponRuntime.map((row) => row.interval.toFixed(3))).size >= 4 && new Set(weaponRuntime.map((row) => row.mag)).size >= 4, JSON.stringify(weaponRuntime));
+
+  const specialWeaponRuntime = await page.evaluate(() => {
+    const g = window.__deadZone.game;
+    g.startRun();
+    g.zombies.length = 0;
+    g.player.aim = 0;
+    g.player.recoil = 0;
+    g.player.moving = 0;
+    g.selectWeapon('laser');
+    g.spawnZombie();
+    g.spawnZombie();
+    const first = g.zombies[0], second = g.zombies[1];
+    first.x = g.player.x + 100; first.y = g.player.y;
+    second.x = g.player.x + 185; second.y = g.player.y;
+    const firstHp = first.hp, secondHp = second.hp;
+    g.shoot();
+    g.updateBullets(0.02); g.updateBullets(0.02); g.updateBullets(0.02);
+    const laserPierced = first.hp < firstHp && second.hp < secondHp;
+    g.selectWeapon('flame');
+    g.zombies.length = 0;
+    g.spawnZombie(); g.spawnZombie();
+    const a = g.zombies[0], b = g.zombies[1];
+    a.x = g.player.x + 100; a.y = g.player.y;
+    b.x = g.player.x + 190; b.y = g.player.y;
+    g.player.aim = 0; g.player.ammo = g.player.magSize;
+    const aHp = a.hp, bHp = b.hp;
+    g.shoot();
+    const ignited = a.burningTimer > 0 && b.burningTimer > 0 && a.hp < aHp && b.hp < bHp;
+    g.updateZombies(0.55);
+    const burnTick = a.hp < aHp - g.arsenal.stats('flame').damage;
+    const fuelBefore = g.player.ammo;
+    for (let i = 0; i < 4; i++) { g.player.fireTimer = 0; g.shoot(); }
+    const fuelConsumed = g.player.ammo < fuelBefore;
+    g.selectWeapon('laser');
+    g.player.ammo = 0; g.touch.fireButton = false; g.player.reloading = false;
+    g.updatePlayer(0.25);
+    return { laserPierced, ignited, burnTick, fuelConsumed, energyRecharge: g.player.ammo };
+  });
+  check('laser penetrates multiple zombies and passively recharges energy', specialWeaponRuntime.laserPierced && specialWeaponRuntime.energyRecharge > 0, JSON.stringify(specialWeaponRuntime));
+  check('flame gun ignites multiple targets, applies burn ticks, and consumes upgraded fuel', specialWeaponRuntime.ignited && specialWeaponRuntime.burnTick && specialWeaponRuntime.fuelConsumed, JSON.stringify(specialWeaponRuntime));
 
   await page.evaluate(() => {
     const g = window.__deadZone.game;
@@ -166,8 +239,14 @@ try {
     const stats = JSON.parse(localStorage.getItem('deadzone.stats.v1'));
     return { owned: arsenal.owned.length, selected: arsenal.selected, upgrades: arsenal.upgrades, pistolReserve: arsenal.ammo.pistol.reserve, bestScore: stats.bestScore, coins: arsenal.coins };
   });
-  const allUpgradesPersisted = Object.values(persisted.upgrades).every((weapon) => Object.values(weapon).every((level) => level === 5));
-  check('weapons, all upgrades, coins, selected gun and best score persist', persisted.owned === 6 && persisted.selected === 'carbine' && allUpgradesPersisted && persisted.pistolReserve === pistolAmmoAfter.reserve && persisted.bestScore === 98765 && persisted.coins > 0, JSON.stringify({ owned: persisted.owned, selected: persisted.selected, allUpgradesPersisted, bestScore: persisted.bestScore, coins: persisted.coins }));
+  const upgradeCategoriesByWeapon = {
+    pistol: ['damage', 'fireRate', 'magazine', 'reload', 'accuracy'], rifle: ['damage', 'fireRate', 'magazine', 'reload', 'accuracy'],
+    shotgun: ['damage', 'fireRate', 'magazine', 'reload', 'accuracy'], smg: ['damage', 'fireRate', 'magazine', 'reload', 'accuracy'],
+    sniper: ['damage', 'fireRate', 'magazine', 'reload', 'accuracy'], carbine: ['damage', 'fireRate', 'magazine', 'reload', 'accuracy'],
+    laser: ['damage', 'fireRate', 'capacity', 'recharge', 'penetration'], flame: ['damage', 'fireRate', 'capacity', 'range', 'burnDuration', 'efficiency'],
+  };
+  const allUpgradesPersisted = Object.entries(upgradeCategoriesByWeapon).every(([id, categories]) => categories.every((category) => persisted.upgrades[id][category] === 5));
+  check('weapons, all upgrades, coins, selected gun and best score persist', persisted.owned === 8 && persisted.selected === 'laser' && allUpgradesPersisted && persisted.pistolReserve === pistolAmmoAfter.reserve && persisted.bestScore === 98765 && persisted.coins > 0, JSON.stringify({ owned: persisted.owned, selected: persisted.selected, allUpgradesPersisted, bestScore: persisted.bestScore, coins: persisted.coins }));
   check('desktop shop has no page errors', errors.length === 0, errors.join(' | '));
   await context.close();
 

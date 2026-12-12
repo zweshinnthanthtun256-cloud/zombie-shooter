@@ -299,10 +299,34 @@ export class AudioManager {
     };
   }
 
-  shoot(): void {
-    this.noiseBurst(0.11, 'bandpass', 2100, 420, 0.42, 0.7);
+  shoot(weapon = 'rifle'): void {
+    if (weapon === 'shotgun') {
+      this.noiseBurst(0.19, 'lowpass', 1500, 180, 0.62, 0.8);
+      this.noiseBurst(0.08, 'highpass', 4200, 1200, 0.24, 0.7);
+      this.tone('sine', 105, 38, 0.24, 0.42);
+      return;
+    }
+    if (weapon === 'sniper') {
+      this.noiseBurst(0.16, 'bandpass', 2600, 260, 0.72, 0.55);
+      this.noiseBurst(0.12, 'highpass', 5200, 900, 0.26, 0.6);
+      this.tone('sine', 96, 32, 0.28, 0.48);
+      return;
+    }
+    const rapid = weapon === 'smg' || weapon === 'carbine';
+    this.noiseBurst(rapid ? 0.075 : 0.11, 'bandpass', rapid ? 2600 : 2100, 420, rapid ? 0.3 : 0.42, 0.7);
     this.noiseBurst(0.045, 'highpass', 3800, 1800, 0.16, 0.5);
-    this.tone('sine', 132, 46, 0.13, 0.34);
+    this.tone('sine', weapon === 'pistol' ? 152 : 132, 46, 0.13, 0.34);
+  }
+
+  laserShot(): void {
+    this.tone('sine', 1250, 420, 0.12, 0.13);
+    this.tone('triangle', 620, 180, 0.16, 0.075, 0.015);
+    this.noiseBurst(0.055, 'highpass', 4800, 1900, 0.06, 1.2);
+  }
+
+  flameShot(): void {
+    this.noiseBurst(0.19, 'bandpass', 980, 360, 0.22, 0.65);
+    this.tone('sawtooth', 105, 72, 0.22, 0.09, 0, 420);
   }
 
   reloadStart(): void {

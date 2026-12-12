@@ -37,7 +37,8 @@ export class World {
   obstacles: Obstacle[] = [];
   lamps: LampLight[] = [];
   fires: FireSource[] = [];
-  private readonly ground: HTMLCanvasElement;
+  private ground: HTMLCanvasElement;
+  mapIndex = 0;
   private readonly decal: HTMLCanvasElement;
   private dctx: CanvasRenderingContext2D;
   private rng = mulberry32(0x51a7f00d);
@@ -128,6 +129,32 @@ export class World {
       { x: 2052, y: 1524, radius: 130, seed: 5.6, kind: 'wreck' },
       { x: 2244, y: 614, radius: 70, seed: 7.3, kind: 'barrel' },
     ];
+
+    // Map-specific landmarks and navigable cover, layered onto the shared combat footprint.
+    if (this.mapIndex === 1) {
+      add(1040, 900, 160, 30, 'barrier'); add(1600, 1070, 170, 30, 'barrier', 1);
+      add(1110, 650, 78, 150, 'car', 2); add(1640, 1310, 78, 150, 'car', 3);
+      this.lamps.push({ x: 940, y: 900, radius: 280, warm: false }, { x: 1840, y: 1100, radius: 280, warm: false });
+    } else if (this.mapIndex === 2) {
+      add(1000, 750, 250, 96, 'container', 2); add(1550, 1180, 250, 96, 'container', 1);
+      add(1110, 1200, 34, 160, 'barrier'); add(1680, 700, 34, 160, 'barrier', 1);
+      this.fires.push({ x: 980, y: 1220, radius: 96, seed: 8.6, kind: 'barrel' });
+    } else if (this.mapIndex === 3) {
+      add(960, 820, 190, 80, 'crate', 5); add(1650, 1120, 190, 80, 'crate', 6);
+      add(1040, 1170, 130, 32, 'barrier', 1); add(1610, 780, 130, 32, 'barrier');
+      this.lamps = this.lamps.map((lamp) => ({ ...lamp, warm: false, radius: lamp.radius * 0.72 }));
+      this.lamps.push({ x: 1050, y: 1040, radius: 240, warm: false }, { x: 1750, y: 950, radius: 240, warm: false });
+    }
+  }
+
+  setMap(index: number): void {
+    this.mapIndex = Math.max(0, Math.min(3, Math.floor(index)));
+    this.obstacles = [];
+    this.lamps = [];
+    this.fires = [];
+    this.generateLayout();
+    this.ground = this.renderGround();
+    this.clearDecals();
   }
 
   // ────────────────────────────────────────────────────────────── ground
@@ -521,6 +548,24 @@ export class World {
     ctx.lineTo(WORLD_W, WORLD_H - 22);
     ctx.stroke();
 
+    // Reuse the proven walkable footprint while giving each sector a readable material/light identity.
+    const themeTint = ['rgba(19,28,30,0.02)', 'rgba(86,105,66,0.14)', 'rgba(43,75,82,0.20)', 'rgba(26,42,73,0.25)'][this.mapIndex];
+    ctx.fillStyle = themeTint;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    if (this.mapIndex === 2 || this.mapIndex === 3) {
+      ctx.save();
+      ctx.globalAlpha = this.mapIndex === 2 ? 0.18 : 0.22;
+      ctx.strokeStyle = this.mapIndex === 2 ? '#6d9694' : '#53a7cf';
+      ctx.lineWidth = 2;
+      for (let x = 420; x < WORLD_W; x += 280) {
+        ctx.beginPath(); ctx.moveTo(x, 100); ctx.lineTo(x, WORLD_H - 100); ctx.stroke();
+      }
+      for (let y = 420; y < WORLD_H; y += 280) {
+        ctx.beginPath(); ctx.moveTo(100, y); ctx.lineTo(WORLD_W - 100, y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     return c;
   }
 
@@ -700,7 +745,7 @@ export class World {
       ctx.beginPath();
       ctx.arc(lamp.x, lamp.y, 5, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#c9b478';
+      ctx.fillStyle = lamp.warm ? '#c9b478' : this.mapIndex === 3 ? '#65baff' : '#d8e899';
       ctx.beginPath();
       ctx.arc(lamp.x, lamp.y, 2, 0, Math.PI * 2);
       ctx.fill();
