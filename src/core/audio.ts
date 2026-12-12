@@ -102,6 +102,48 @@ export class AudioManager {
     this.startMusic();
   }
 
+  /** A short, seamless, procedurally composed horror cue; no external music asset is required. */
+  private makeHorrorLoop(ctx: AudioContext): AudioBuffer {
+    const sampleRate = ctx.sampleRate;
+    const duration = 16;
+    const length = Math.floor(sampleRate * duration);
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const samples = buffer.getChannelData(0);
+    const notes = [
+      { at: 0.55, hz: 174.61, gain: 0.105, decay: 1.15 },
+      { at: 3.35, hz: 155.56, gain: 0.095, decay: 1.0 },
+      { at: 6.45, hz: 130.81, gain: 0.12, decay: 0.9 },
+      { at: 9.5, hz: 146.83, gain: 0.09, decay: 1.05 },
+      { at: 12.35, hz: 116.54, gain: 0.12, decay: 0.78 },
+    ];
+    const heartbeats = [0.25, 0.62, 4.2, 4.57, 8.15, 8.52, 12.1, 12.47];
+
+    for (let i = 0; i < length; i++) {
+      const time = i / sampleRate;
+      let value = 0;
+      for (const note of notes) {
+        const age = time - note.at;
+        if (age < 0 || age > 2.7) continue;
+        const envelope = Math.exp(-age * note.decay) * Math.min(1, age * 24);
+        // Soft, slightly detuned harmonics give the motif an eerie, battered piano/string quality.
+        value += envelope * note.gain * (
+          Math.sin(Math.PI * 2 * note.hz * age) +
+          0.31 * Math.sin(Math.PI * 2 * note.hz * 2.006 * age) +
+          0.12 * Math.sin(Math.PI * 2 * note.hz * 3.01 * age)
+        );
+      }
+      for (const beat of heartbeats) {
+        const age = time - beat;
+        if (age < 0 || age > 0.22) continue;
+        const envelope = Math.exp(-age * 24);
+        value += Math.sin(Math.PI * 2 * (48 * age - 26 * age * age)) * envelope * 0.13;
+      }
+      const edgeFade = Math.min(1, time * 12, (duration - time) * 12);
+      samples[i] = Math.max(-1, Math.min(1, value * edgeFade));
+    }
+    return buffer;
+  }
+
   private startMusic(): void {
     const ctx = this.ctx;
     const bus = this.musicBus;
@@ -187,6 +229,23 @@ export class AudioManager {
     windLfo.start(now);
     this.musicNodes.push(windLfo);
     this.musicExtra.push(windLfoGain);
+
+    // Sparse detuned notes and an irregular heartbeat turn the old drone bed into a recognizable horror cue.
+    const horrorLoop = ctx.createBufferSource();
+    horrorLoop.buffer = this.makeHorrorLoop(ctx);
+    horrorLoop.loop = true;
+    const horrorFilter = ctx.createBiquadFilter();
+    horrorFilter.type = 'lowpass';
+    horrorFilter.frequency.value = 1450;
+    horrorFilter.Q.value = 0.8;
+    const horrorGain = ctx.createGain();
+    horrorGain.gain.value = 0.4;
+    horrorLoop.connect(horrorFilter);
+    horrorFilter.connect(horrorGain);
+    horrorGain.connect(bus);
+    horrorLoop.start(now);
+    this.musicNodes.push(horrorLoop);
+    this.musicExtra.push(horrorFilter, horrorGain);
   }
 
   private stopMusic(): void {
